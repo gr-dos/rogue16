@@ -8,7 +8,8 @@
  * display is monochrome, else mode 3.  Mode 2 or 3 with a monochrome
  * display in the equipment word is not kept: an MDA or Hercules card has
  * no B800h (DOSBox-X's start that way), so it gets mode 7 too.  Each
- * cell gets the character and attribute plat_put is given.
+ * cell gets the character and attribute plat_put is given; plat_colour
+ * says whether the mode shows colours, as only mode 3 does.
  *
  * When it sets a mode, plat_scr_end sets back the screen it found: the
  * mode; its lines (43 or 50 on an EGA or VGA, 28 on a VGA), from the
@@ -24,6 +25,7 @@
 
 static unsigned short __far *video;  /* the page's first cell */
 static unsigned char page;           /* the active display page */
+static int colour;                   /* the mode is 3: 16 colours */
 
 /* The screen plat_scr_init found, to set back; mode -1: nothing to. */
 static struct {
@@ -150,6 +152,14 @@ plat_scr_init(void)
     }
     video = (unsigned short __far *)
         MK_FP(mode == 7 ? 0xb000 : 0xb800, bios_word(0x4e));
+    colour = mode == 3;
+}
+
+/* Mode 7 (MDA, Hercules) and mode 2 (black and white) are monochrome. */
+int
+plat_colour(void)
+{
+    return colour;
 }
 
 void

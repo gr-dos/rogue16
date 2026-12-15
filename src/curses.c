@@ -12,6 +12,7 @@
  * curscr holds what is on the screen.  wrefresh copies the window's
  * changed cells to the screen where they differ from curscr; with
  * clearok on the window or on curscr it repaints the whole screen.
+ * src/present.c says how each cell of curscr is shown.
  *
  * Copyright (C) 2026 Graham Ollis.  MIT license: see LICENSE.
  */
@@ -20,6 +21,7 @@
 #include "alloc.h"
 #include "curses.h"
 #include "plat.h"
+#include "present.h"
 
 WINDOW *stdscr = NULL, *curscr = NULL;
 int LINES = 0, COLS = 0;
@@ -424,14 +426,6 @@ leaveok(WINDOW *win, bool bf)
     return OK;
 }
 
-/* Write one cell to the screen. */
-static void
-paint(int y, int x, chtype c)
-{
-    plat_put(y, x, (int) (c & A_CHARTEXT),
-        (c & A_STANDOUT) ? PLAT_STANDOUT : PLAT_NORMAL);
-}
-
 int
 wrefresh(WINDOW *win)
 {
@@ -466,7 +460,7 @@ wrefresh(WINDOW *win)
                 {
                     curscr->_y[sy][sx] = win->_y[y][x];
                     if (!repaint)
-                        paint(sy, sx, win->_y[y][x]);
+                        present_paint(sy, sx);
                 }
             }
             win->_firstch[y] = win->_lastch[y] = -1;
@@ -481,7 +475,7 @@ wrefresh(WINDOW *win)
     {
         for (sy = 0; sy < LINES; sy++)
             for (sx = 0; sx < COLS; sx++)
-                paint(sy, sx, curscr->_y[sy][sx]);
+                present_paint(sy, sx);
         win->_clear = FALSE;
         curscr->_clear = FALSE;
     }

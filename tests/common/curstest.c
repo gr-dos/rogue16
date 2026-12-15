@@ -13,14 +13,17 @@
 #include <string.h>
 #include "curses.h"
 #include "plat.h"
+#include "present.h"
 
-static int screen[PLAT_LINES][PLAT_COLS];
+static int screen[PLAT_LINES][PLAT_COLS], attrs[PLAT_LINES][PLAT_COLS];
+static int colour = 1;
 static int passed, failed;
 
 void plat_scr_init(void) { }
 void plat_scr_end(void) { }
-void plat_put(int y, int x, int ch, int attr) { (void) attr; screen[y][x] = ch; }
+void plat_put(int y, int x, int ch, int attr) { screen[y][x] = ch; attrs[y][x] = attr; }
 void plat_cursor(int y, int x) { (void) y; (void) x; }
+int  plat_colour(void) { return colour; }
 int  plat_getkey(void) { return 'q'; }
 void plat_flushkeys(void) { }
 
@@ -100,6 +103,145 @@ kinds(void)
     werase(stdscr);
 }
 
+/* Whether screen cell y,x shows byte ch with attribute attr. */
+static int
+shows(int y, int x, int ch, int attr)
+{
+    if (screen[y][x] == ch && attrs[y][x] == attr)
+        return 1;
+    printf("# %d,%d shows %02X %02X, not %02X %02X\n", y, x,
+           screen[y][x], attrs[y][x], ch, attr);
+    return 0;
+}
+
+/*
+ * The DOS presentation (src/present.c): a room on stdscr's map lines,
+ *
+ *      x 10    14
+ *   y 2  -----
+ *     3  |.@.|  standout in 3,12 when lit
+ *     4  +.!.|
+ *     5  --+--  then 6: #
+ *
+ * text on the message and status lines and in an overlay window, and
+ * the same on a monochrome screen and in the Unix presentation.
+ */
+static void
+present(void)
+{
+    WINDOW *over;
+    int y, x;
+
+    present_mode = PRESENT_DOS;
+    colour = 1;
+    clear();
+    refresh();
+    mvaddstr(2, 10, "-----");   /* text, not map symbols */
+    mvaddstr(0, 0, "@ ate a ration of food: !?-|");
+    refresh();
+    check(shows(2, 10, '-', 0x07) && shows(0, 0, '@', 0x07)
+          && shows(0, 24, '!', 0x07) && shows(0, 27, '|', 0x07),
+          "dos: text is not remapped");
+
+    move(2, 10);
+    for (x = 0; x < 5; x++)
+        addch('-');
+    refresh();
+    check(shows(2, 10, 0xcd, 0x06) && shows(2, 14, 0xcd, 0x06),
+          "dos: a wall alone has no corners");
+    mvaddch(3, 10, '|'); addch('.'); addch('@'); addch('.'); addch('|');
+    mvaddch(4, 10, '+'); addch('.'); addch('!'); addch('.'); addch('|');
+    move(5, 10);
+    for (x = 0; x < 5; x++)
+        addch(x == 2 ? '+' : '-');
+    mvaddch(6, 12, '#');
+    mvprintw(23, 0, "Level: %d  Gold: %d", 1, 0);
+    refresh();
+    check(shows(2, 10, 0xc9, 0x06) && shows(2, 14, 0xbb, 0x06)
+          && shows(5, 10, 0xc8, 0x06) && shows(5, 14, 0xbc, 0x06),
+          "dos: corners, once the sides are there");
+    check(shows(2, 11, 0xcd, 0x06) && shows(3, 10, 0xba, 0x06)
+          && shows(4, 10, 0xce, 0x06) && shows(5, 12, 0xce, 0x06),
+          "dos: walls and doors");
+    check(shows(3, 12, 0x01, 0x0e) && shows(3, 11, 0xfa, 0x0a)
+          && shows(4, 12, 0xad, 0x09) && shows(6, 12, 0xb1, 0x07),
+          "dos: hero, floor, potion, passage");
+    check(shows(23, 0, 'L', 0x0e) && shows(23, 7, '1', 0x0e),
+          "dos: the status line is yellow text");
+
+    mvaddch(3, 14, 'K');        /* a monster in a doorway: still a side */
+    refresh();
+    check(shows(2, 14, 0xbb, 0x06) && shows(3, 14, 'K', 0x07),
+          "dos: a monster beside a corner keeps it");
+    mvaddch(3, 14, ' ');        /* nothing there: not a corner */
+    refresh();
+    check(shows(2, 14, 0xcd, 0x06),
+          "dos: a corner follows what is beside it");
+    mvaddch(3, 14, '|');
+    standout();
+    mvaddch(3, 12, '@');
+    standend();
+    refresh();
+    check(shows(2, 14, 0xbb, 0x06) && shows(3, 12, 0x01, 0x70),
+          "dos: standout is reverse video");
+
+    mvaddch(7, 1, '%'); addch('^'); addch('*'); addch(':'); addch(')');
+    addch(']'); addch('?'); addch('='); addch('/'); addch(',');
+    addch('$'); addch('A');
+    refresh();
+    check(shows(7, 1, 0xf0, 0xa0) && shows(7, 2, 0x04, 0x05)
+          && shows(7, 3, 0x0f, 0x0e) && shows(7, 4, 0x05, 0x04)
+          && shows(7, 5, 0x18, 0x09) && shows(7, 6, 0x08, 0x09)
+          && shows(7, 7, 0x0d, 0x09) && shows(7, 8, 0x09, 0x09)
+          && shows(7, 9, 0xe7, 0x09) && shows(7, 10, 0x0c, 0x09)
+          && shows(7, 11, '$', 0x07) && shows(7, 12, 'A', 0x07),
+          "dos: stairs, trap, gold, food, weapon, armour, scroll, ring, "
+          "stick, amulet, magic, monster");
+
+    over = newwin(3, 20, 2, 9);
+    mvwaddstr(over, 0, 0, "a) some food");
+    mvwaddch(over, 1, 0, '@');
+    mvwaddch(over, 1, 1, '-');
+    wrefresh(over);
+    check(shows(2, 9, 'a', 0x07) && shows(2, 12, 's', 0x07)
+          && shows(3, 9, '@', 0x07) && shows(3, 10, '-', 0x07),
+          "dos: an overlay window is text");
+    delwin(over);
+    touchwin(stdscr);
+    refresh();
+    check(shows(2, 10, 0xc9, 0x06) && shows(3, 10, 0xba, 0x06),
+          "dos: the map again after the overlay");
+
+    for (y = 0; y < LINES; y++)
+        for (x = 0; x < COLS; x++)
+            screen[y][x] = attrs[y][x] = 0;
+    clearok(curscr, TRUE);
+    refresh();
+    check(shows(2, 10, 0xc9, 0x06) && shows(3, 12, 0x01, 0x70)
+          && shows(23, 0, 'L', 0x0e) && shows(0, 0, '@', 0x07),
+          "dos: a redraw paints the same");
+
+    colour = 0;
+    clearok(curscr, TRUE);
+    refresh();
+    check(shows(2, 10, 0xc9, 0x07) && shows(3, 11, 0xfa, 0x07)
+          && shows(7, 1, 0xf0, 0x07) && shows(3, 12, 0x01, 0x70)
+          && shows(23, 0, 'L', 0x07),
+          "dos, monochrome: the symbols, 07h, standout 70h");
+
+    colour = 1;
+    present_mode = PRESENT_UNIX;
+    clearok(curscr, TRUE);
+    refresh();
+    check(shows(2, 10, '-', 0x07) && shows(3, 11, '.', 0x07)
+          && shows(3, 12, '@', 0x70) && shows(7, 1, '%', 0x07)
+          && shows(23, 0, 'L', 0x07),
+          "unix: the characters, 07h, standout 70h");
+    present_mode = PRESENT_DOS;
+    clear();
+    refresh();
+}
+
 int
 main(void)
 {
@@ -149,6 +291,7 @@ main(void)
     delwin(w);
 
     kinds();
+    present();
     endwin();
     printf("curstest: %d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

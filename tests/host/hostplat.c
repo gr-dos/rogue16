@@ -37,6 +37,13 @@ plat_put(int y, int x, int ch, int attr)
         | ((attr & 0xff) << 8));
 }
 
+/* As a monochrome screen when ROGUE16_MONO is set (tests/README.md). */
+int
+plat_colour(void)
+{
+    return getenv("ROGUE16_MONO") == NULL;
+}
+
 void
 plat_cursor(int y, int x)
 {
