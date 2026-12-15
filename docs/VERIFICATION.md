@@ -37,9 +37,14 @@ save file and the score file.
 | `seeds` | 30 seeds across 16- and 32-bit edges (0, 32,767 and 32,768, 65,535 and 65,536, 2^31 − 1, ...): the dungeon each digs, a look about, quit | 30 × 7 | identical |
 | `bignum` | gold and experience past 32,767 and 65,535: the status line, a level gained from experience 40,001 (level 13), a save with 70,000 gold and 100,000 experience restored, quits with 32,767, 32,768, 65,535, 65,536, 1,000,000 and 100 gold, the score list in order | 10 plays | identical, save and score files too |
 | `oom` | each of the 53 allocations of `walk` failed in turn (DOS and the port only: upstream does not check) | 54 plays | status 1 and "rogue: out of memory" each time; the screens up to it identical |
+| `doswalk`, `dosmonkey` | `walk` and `monkey1` in the DOS presentation (DOS and the port only) | as `walk`, `monkey1` | identical, every byte and attribute |
+| `dossave`, `unixsave` | `save`, saved in one presentation and restored in the other | 25 + 20 | identical to `save`: save file byte for byte, the screens after the restore, the scores |
+| `options` | `--help`, `/?`, a bad `--presentation=`, one in capitals | 4 plays | the usage, status 1 and its message, the scores |
 
 That covers the issue's startup, movement, combat, inventory, levels,
-save and restore, high scores and clean exit. 677 comparisons pass.
+save and restore, high scores and clean exit, and both presentations.
+Every game but those in the DOS presentation plays with
+`--presentation=unix`. 750 comparisons pass.
 
 ### Saves that go wrong (`tests/badsave.sh`)
 
@@ -66,16 +71,28 @@ number, fails 14).
 
 ### Curses (`tests/unit.sh`)
 
-`printw` up to and past its 511 characters, on DOS with libkitchen16's
-`vsnprintf` and on the host under AddressSanitizer: 9 checks pass on
-each.
+`printw` up to and past its 511 characters; what wrote each cell; the
+DOS presentation's byte and attribute for every map symbol, corner,
+standout and text cell, in colour and monochrome, and the Unix one. On
+DOS with libkitchen16's `vsnprintf` and on the host under
+AddressSanitizer: 34 checks pass on each.
+
+### The presentations (`tests/present.sh`)
+
+On `cga`, `ega`, `vgaonly`, `mda` and `hercules`, with no option: the
+DOS presentation, checked in the log read back from video memory (hero
+01h, floor FAh, corner C9h in their colours, or all 07h in mode 7; the
+status line and inventory unchanged text); with `--presentation=unix`,
+ASCII in 07h and 70h only. 10 checks pass. The reference observations
+of Epyx's game are in `docs/PRESENTATION.md`.
 
 ### Display adapters
 
-`walk` and `save` are played again, and compared the same way, on
-DOSBox-X's `mda`, `hercules`, `ega` and `vgaonly` machines (CGA above),
-so the screen is read back from B000h in mode 7 and from B800h in mode 3
-on each. All pass (41 comparisons on each). On `mda` and `hercules` DOSBox-X starts in a mode 3
+`walk`, `save`, `doswalk` and `dossave` are played again, and compared
+the same way, on DOSBox-X's `mda`, `hercules`, `ega` and `vgaonly`
+machines (CGA above), so the screen is read back from B000h in mode 7
+and from B800h in mode 3 on each, in both presentations, monochrome on
+`mda` and `hercules`. All pass (69 comparisons on each). On `mda` and `hercules` DOSBox-X starts in a mode 3
 that has no memory at B800h; rogue16 sets mode 7 (`docs/DESIGN.md`).
 
 ### The release package (`make test-dist`)
@@ -139,6 +156,11 @@ For each machine, from a directory other than the game's:
 13. `!` then `EXIT`: back in the game, redrawn.
 14. On phaistos: time the first level's drawing and a run across a room
     (subjective: acceptable or not). On a CGA, note any snow.
+15. The presentations (`docs/PRESENTATION.md`, "On real hardware"):
+    the default draws the DOS symbols, in colour on CGA, EGA and VGA
+    and in grey, nothing underlined, on MDA and Hercules;
+    `--presentation=unix` draws ASCII; a save made in one restores in
+    the other.
 
 Record for each step: pass, fail (with what was seen), or not applicable.
 
@@ -146,4 +168,4 @@ Record for each step: pass, fail (with what was seen), or not applicable.
 
 | step | phaistos | julian | miles |
 |---|---|---|---|
-| 1–14 | not run | not run | not run |
+| 1–15 | not run | not run | not run |

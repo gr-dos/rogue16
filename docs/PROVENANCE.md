@@ -63,6 +63,11 @@ authentic sources and existing DOS ports, not assumed.
   come from gr-dos/hello16 (MIT).
 - No proprietary runtime: `ROGUE.EXE` links only libc16 and libkitchen16,
   built with Open Watcom, and needs nothing at run time but DOS.
+- No Epyx code or assets. The DOS presentation (`src/present.c`) shows
+  the map with the CP437 bytes and colours that Epyx's DOS Rogue was
+  observed to show. Its screens were read back from video memory while
+  it ran (`docs/PRESENTATION.md`, "Reference"). rogue16 holds only the
+  table of those facts; its code is written independently.
 
 ## The changes
 
@@ -79,6 +84,7 @@ copy of the vendored tree (`build/src`) by `make`, with no fuzz:
 | `0006-restore-checks.patch` | `save.c`, `state.c` | Upstream deletes a save it could not read, cut short or damaged, and starts the game from what it read. The header and the whole game are checked first: a save that does not read whole is reported and left as it is, and only a good one is used (and deleted, as upstream). A number an `int` or `unsigned int` cannot hold (16-bit on DOS) is a damaged save, not truncated into one; so is a negative string length; no more list items are read after an error |
 | `0007-save-replace.patch` | `save.c` | A save is written to a new file (`ROGUEnnn.TMP`) in its directory and given the save's name only when whole: an old save there is moved aside, made writable first as DOS renames no read-only file, and deleted only after; if the rename fails it gets its name back. So a failed save leaves an old one byte for byte |
 | `0008-restore-hardening.patch` | `save.c`, `state.c` | The version is compared bounded, its NUL included; the screen-size record must end within its 80 bytes and hold two numbers from 1 to 1000 (`strtol`; `sscanf`'s `%d` overflows). Every reader of one number sets it to 0 after an error, and locals are set before use. Negative lengths and counts, string and stone indexes below -1, room indexes out of the table, unknown daemons and windows over 1000 × 1000 are damage. Upstream's daemon reader wrote `d_list[count]`, past the table, after its loop; an empty slot is now cleared in the loop |
+| `0009-presentation-option.patch` | `main.c` | `md_cmdline` (`src/cmdline.c`) is called first: it takes rogue16's own options, `--presentation=dos\|unix` and `--help`, out of `argv`, so `main` reads the rest as before |
 
 Each patch is a commit message and a `diff` against the tree before it;
 to change one, apply the patches before it to a git copy of

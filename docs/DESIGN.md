@@ -11,14 +11,18 @@ reads a PC keyboard.
 ```text
 Rogue 5.4.4 (build/src: vendor + patches)    the game, unchanged in kind
   |  curses calls            |  md_ calls
-src/curses.c               src/mddos.c, mdkey.c, progdir.c, alloc.c
+src/curses.c               src/mddos.c, mdkey.c, progdir.c, alloc.c,
+  |  each cell painted       cmdline.c
+src/present.c              the presentation: DOS or Unix
   |  plat_ calls (src/plat.h)
 src/dosscr.c, doskey.c     the PC: video memory, INT 10h, INT 16h
 ```
 
 - **`src/curses.c`, `curses.h`**: the curses Rogue uses, and no more:
-  windows and subwindows of `chtype` cells (a character and a standout
-  bit), `addch`/`addstr`/`printw` and their `mv`/`w` forms, `clrtoeol`,
+  windows and subwindows of `chtype` cells (a character, a standout
+  bit, and what wrote it: `A_GLYPH` for one character `addch` put in a
+  window the size of the screen, `A_SCREEN` for text `addstr` or
+  `printw` put in `stdscr`; `winch` leaves those two out), `addch`/`addstr`/`printw` and their `mv`/`w` forms, `clrtoeol`,
   `erase`, `clear`, `standout`, `touchwin`, `clearok`, `leaveok`,
   `refresh` (cells that changed since the last refresh, or all of them
   after `clearok`), `getch` and `getnstr`, `unctrl`, and the rest as no-op
@@ -28,8 +32,16 @@ src/dosscr.c, doskey.c     the PC: video memory, INT 10h, INT 16h
   without checking it (`hw = newwin(...)`). `printw` formats with
   `vsnprintf` into 512 bytes: a longer result (Rogue's longest is a line
   of the screen) is cut off and returns `ERR`.
-- **`src/plat.h`**: the platform: an 80 × 25 screen of cells, a cursor,
-  and keys. `src/dosscr.c` and `src/doskey.c` are DOS's;
+- **`src/present.c`, `present.h`**: how each cell is shown
+  (`docs/PRESENTATION.md`): in the Unix presentation as curses holds
+  it, in the DOS one with map symbols as CP437 bytes and colours. It
+  reads `curscr`, which holds what is on the screen, and calls
+  `plat_put` with a byte and an IBM attribute.
+- **`src/cmdline.c`**: rogue16's own options, `--presentation=` and
+  `--help`, taken out of `argv` before Rogue's `main` reads it
+  (`patches/0009-presentation-option.patch`).
+- **`src/plat.h`**: the platform: an 80 × 25 screen of cells, each a
+  byte and an attribute, whether it shows colour, a cursor, and keys. `src/dosscr.c` and `src/doskey.c` are DOS's;
   `tests/host/hostplat.c` is the tests' Linux one; a Win16 front end
   would be one more pair (below).
 - **`src/mddos.c`, `mdkey.c`, `progdir.c`**: the `md_` functions Rogue
@@ -65,12 +77,14 @@ The patches in `patches/` (`docs/PROVENANCE.md`) change Rogue only where
   lines, other pages, 40 columns and graphics modes, and checks the state
   afterwards.
 - Cells are written straight into video memory, on the active page.
-  Normal text is attribute 07h, standout (what Rogue marks, such as the
-  monsters or magic a potion of detection shows) is 70h, reverse video:
-  both read on every adapter, colour or monochrome. There is no
-  colour, as Rogue 5.4.4 has none.
-- The characters are the original ASCII ones (`@`, `-`, `|`, `+`, `#`,
-  `%`, ...), not PC Rogue's graphics.
+- By default the map is drawn in the DOS presentation
+  (`docs/PRESENTATION.md`): CP437 symbols and the colours of Epyx's DOS
+  Rogue in mode 3, the same symbols in 07h in modes 7 and 2. With
+  `--presentation=unix` it is Rogue 5.4.4's ASCII (`@`, `-`, `|`, `+`,
+  `#`, `%`, ...). In both, text (messages, the inventory, the
+  tombstone) is Rogue's own characters, and standout (what Rogue marks,
+  such as the monsters or magic a potion of detection shows) is 70h,
+  reverse video, which reads on every adapter, colour or monochrome.
 - On an original IBM CGA, writing video memory while the card draws
   makes "snow". rogue16 does not wait for retrace: Rogue writes little at
   a time, and the cost would be on every adapter. Clones and later
@@ -154,6 +168,10 @@ and scores outside `C:\GAMES`, through GR-DOS's `GRSAVE` (its
 
 Only where a Unix terminal and DOS differ:
 
+- The map's symbols and colours, by default (Display, above);
+  `--presentation=unix` shows 5.4.4's ASCII. `--presentation=` and
+  `--help` are new options; Rogue reads the rest of the command line as
+  5.4.4 does.
 - File names and places, above.
 - `!` runs `COMSPEC` (else `C:\COMMAND.COM`) with libc16's `spawnl`;
   `EXIT` comes back.
