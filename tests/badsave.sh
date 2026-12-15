@@ -9,11 +9,15 @@
 #     that is good (numbers at the edge of the range) must start the game
 #     and delete the file, as a save is used once. The ranges are the
 #     builds' own: 65,536 is a damaged int on DOS, a good one on the host.
+#     Damaged headers too: a version without its NUL, screen-size
+#     records without one, with numbers negative, 0, too big or junk.
 #   - A failed save: on DOS, a disk that fills up part way through the
-#     save (a floppy image that is all but full); on the host, a file
-#     size limit (ulimit -f). The game must say it could not save, delete
-#     the partial file, and go on: saved again on DOS (to C:), and
-#     restored from there; quit on the host.
+#     save (a floppy image that is all but full), over a save already
+#     there; on the host, a file size limit (ulimit -f), likewise. The
+#     game must say it could not save, leave the old save byte for byte
+#     and no file of its own, and go on: on DOS, saved over a read-only
+#     save on C:, and restored from there; on the host, quit. Then, on
+#     the host, a save over a read-only one that works.
 #
 #   tests/badsave.sh ROGUET.EXE ROGUE-PORT
 #
@@ -79,20 +83,42 @@ getnum() {
     seek $h, $off, 0; read $h, my $b, 4;
     print unpack("l<", $b ^ $key), "\n";' "$@"
 }
-# Offsets in this save (found with gdb at rs_read_str_t and
-# rs_read_new_string): the first potion's guess string's length, 6, and
-# the player's strength, 16. A change to the save game moves them; then
-# the test stops here, rather than test nothing.
-LEN_OFF=4393 STR_OFF=8575
-if [ "$(getnum "$good" $LEN_OFF)" != 6 ] || [ "$(getnum "$good" $STR_OFF)" != 16 ]; then
-  echo "the good save's layout has changed: find LEN_OFF and STR_OFF again" >&2
-  exit 2
-fi
+# Offsets in this save (found with gdb at the entry of rs_read_str_t,
+# rs_read_new_string, rs_read_string_index, rs_read_room_reference and
+# rs_read_daemons): the first potion's guess string's length, 6; the
+# player's strength, 16; the first string index, 22; the first room
+# reference, 3; the first daemon's function, 4 (runners). A change to the
+# save game moves them; then the test stops here, rather than test
+# nothing.
+LEN_OFF=4393 STR_OFF=8575 IDX_OFF=2229 ROOM_OFF=8616 DFUNC_OFF=31559
+for x in $LEN_OFF:6 $STR_OFF:16 $IDX_OFF:22 $ROOM_OFF:3 $DFUNC_OFF:4; do
+  if [ "$(getnum "$good" ${x%:*})" != "${x#*:}" ]; then
+    echo "the good save's layout has changed: find the offsets again" >&2
+    exit 2
+  fi
+done
+
+# The header's plain text at an offset replaced: the version (28 bytes
+# at 0) and the screen-size record (80 at 28) are each enciphered alone,
+# so the key is the cipher text XOR the plain text the good save has.
+# NEW is padded with NULs to the length, or with what PAD says.
+VERSION='rogue (rogueforge) 09/05/07'
+setplain() {
+  perl -e '
+    my ($f, $off, $len, $old, $new, $pad) = @ARGV;
+    $old .= "\0" x ($len - length $old);
+    $new .= ($pad eq "" ? "\0" : $pad) x ($len - length $new);
+    open my $h, "+<:raw", $f or die "$f: $!";
+    seek $h, $off, 0; read $h, my $c, $len;
+    seek $h, $off, 0; print $h $c ^ $old ^ $new;
+    close $h or die;' "$@"
+}
 
 # The cases: name, then what the DOS and host builds must do:
 # "ok" (restored, and the save deleted), "damaged" (status 1, the save
-# as it was, "is damaged" said), "notsave" ("not a saved game") or
-# "old" ("out of date").
+# as it was, "is damaged" said), "notsave" ("not a saved game"), "old"
+# ("out of date") or "screen" (upstream's "played on a screen with"
+# more lines than this one).
 cases=$work/cases
 : > "$cases"
 mk() { name=$1; cp "$good" "$work/$name.SAV"; chmod u+w "$work/$name.SAV"; }
@@ -116,12 +142,45 @@ mk U65536;  setnum "$work/U65536.SAV" $STR_OFF 65536;      add U65536 damaged ok
 mk UMAX;    setnum "$work/UMAX.SAV" $STR_OFF -1;           add UMAX damaged ok
 mk LNEG;    setnum "$work/LNEG.SAV" $LEN_OFF -1;           add LNEG damaged damaged
 mk LBIG;    setnum "$work/LBIG.SAV" $LEN_OFF 40000;        add LBIG damaged damaged
+mk XNEG;    setnum "$work/XNEG.SAV" $IDX_OFF -2;           add XNEG damaged damaged
+mk XBIG;    setnum "$work/XBIG.SAV" $IDX_OFF 100000;       add XBIG damaged damaged
+mk RMNEG;   setnum "$work/RMNEG.SAV" $ROOM_OFF -2;         add RMNEG damaged damaged
+mk RMBIG;   setnum "$work/RMBIG.SAV" $ROOM_OFF 9;          add RMBIG damaged damaged
+mk RMNONE;  setnum "$work/RMNONE.SAV" $ROOM_OFF -1;        add RMNONE ok ok
+mk DFUNC;   setnum "$work/DFUNC.SAV" $DFUNC_OFF 10;        add DFUNC damaged damaged
+mk DNEG;    setnum "$work/DNEG.SAV" $DFUNC_OFF -1;         add DNEG damaged damaged
+for n in $((IDX_OFF + 2)) $((ROOM_OFF + 2)) $((DFUNC_OFF + 2)); do
+  mk T$n; head -c $n "$good" > "$work/T$n.SAV";            add T$n damaged damaged
+done
+rec='25 x 80
+'
+mk VNONUL; setplain "$work/VNONUL.SAV" 0 28 "$VERSION" "$VERSION" X; add VNONUL old old
+mk HNONUL; setplain "$work/HNONUL.SAV" 28 80 "$rec" "$rec" x;  add HNONUL notsave notsave
+mk HNEG;   setplain "$work/HNEG.SAV" 28 80 "$rec" "-25 x 80
+";                                                         add HNEG notsave notsave
+mk HZERO;  setplain "$work/HZERO.SAV" 28 80 "$rec" "25 x 0
+";                                                         add HZERO notsave notsave
+mk HHUGE;  setplain "$work/HHUGE.SAV" 28 80 "$rec" "99999999999999999999 x 80
+";                                                         add HHUGE notsave notsave
+mk HBIG;   setplain "$work/HBIG.SAV" 28 80 "$rec" "1001 x 80
+";                                                         add HBIG notsave notsave
+mk HJUNK;  setplain "$work/HJUNK.SAV" 28 80 "$rec" "rogue
+";                                                         add HJUNK notsave notsave
+mk HTALL;  setplain "$work/HTALL.SAV" 28 80 "$rec" "50 x 80
+";                                                         add HTALL screen screen
 
 printf '%s\n' '# A restored game: quit.' 'Q y \r' > "$work/QUIT.TXT"
-# The full disk: save to it (A:), go on, save to C:.
-printf '%s\n' 'hjkl S n A:\\ROGUE.SAV \r \s S y' > "$d/FULL.TXT"
-# The host's file size limit: save, go on, quit.
-printf '%s\n' 'hjkl S n X.SAV \r \s Q y \r' > "$h/FULL.TXT"
+# The full disk: save over A:\ROGUE.SAV, go on, save over C:\ROGUE.SAV.
+printf '%s\n' 'hjkl S n A:\\ROGUE.SAV \r y \s \s S y y' > "$d/FULL.TXT"
+# The host's file size limit: save over X.SAV, go on, quit.
+printf '%s\n' 'hjkl S n X.SAV \r y \s \s Q y \r' > "$h/FULL.TXT"
+# The host: save over Y.SAV, which works.
+printf '%s\n' 'hjkl S n Y.SAV \r y' > "$h/OVER.TXT"
+# The old saves those overwrite: the good one, read-only.
+cp "$good" "$work/OLD.SAV"
+for f in "$d/ROGUE.SAV" "$h/X.SAV" "$h/Y.SAV"; do
+  cp "$good" "$f" && chmod 0400 "$f"
+done
 
 # DOS: every case, then the full disk.
 {
@@ -132,8 +191,10 @@ printf '%s\n' 'hjkl S n X.SAV \r \s Q y \r' > "$h/FULL.TXT"
     printf 'ROGUET %s.SAV <NUL >O%s.TXT\r\ncall RC %s\r\n' "$name" "$name" "$name"
   done < "$cases"
   printf 'set ROGUE16_KEYS=FULL.TXT\r\nset ROGUE16_LOG=LFULL.TXT\r\n'
+  printf 'attrib +r ROGUE.SAV\r\n'
   printf 'ROGUET <NUL >OFULL.TXT\r\ncall RC FULL\r\n'
-  printf 'dir A: >DIRA.TXT\r\n'
+  printf 'dir A: >DIRA.TXT\r\ncopy A:\\ROGUE.SAV AOLD.SAV >NUL\r\n'
+  printf 'dir C: >DIRC.TXT\r\n'
   printf 'if exist ROGUE.SAV copy ROGUE.SAV SFULL.SAV >NUL\r\n'
   printf 'set ROGUE16_KEYS=QUIT.TXT\r\nset ROGUE16_LOG=LREST.TXT\r\n'
   printf 'ROGUET -r <NUL >OREST.TXT\r\ncall RC REST\r\n'
@@ -153,9 +214,11 @@ while read -r name dos host; do
   cp "$work/$name.SAV" "$h/$name.SAV"
 done < "$cases"
 
-# A 360 KB floppy with all but 12 KB taken: the save (39 KB) fills it.
+# A 360 KB floppy with the old save and all but 12 KB taken: the new
+# save (39 KB) fills it.
 img=$work/full.img
 mkfs.fat -C -n FULL "$img" 360 > /dev/null
+mcopy -i "$img" "$good" ::ROGUE.SAV
 free=$(mdir -i "$img" :: | grep 'bytes free' | tr -cd '0-9')
 [ "${free:-0}" -gt 20000 ] || { echo "cannot make the full disk (free: $free)" >&2; exit 2; }
 head -c $((free - 12288)) /dev/zero > "$work/FILLER.BIN"
@@ -186,6 +249,8 @@ done < "$cases"
   echo $? > RFULL.TXT
   exec 3>&-
   wait' sh "$port")
+host "$h" OVER.TXT > "$h/OOVER.TXT" 2>&1
+echo $? > "$h/ROVER.TXT"
 
 status() { tr -d '\r ' < "$1/R$2.TXT" 2>/dev/null || echo missing; }
 said() { tr -d '\r' < "$1" 2>/dev/null | grep -qF "$2"; }
@@ -205,6 +270,7 @@ while read -r name want_dos want_host; do
           damaged) text="is damaged" ;;
           notsave) text="is not a saved game" ;;
           old)     text="out of date" ;;
+          screen)  text="played on a screen with" ;;
         esac
         check "$b $name: does not say '$text': $(tr -d '\r' < "$dir/O$name.TXT" | tail -1)" \
           'said "$dir/O$name.TXT" "$text"' ;;
@@ -216,11 +282,15 @@ st=$(status "$d" FULL)
 check "dos full disk: status $st, not 0" '[ "$st" = 0 ]'
 check "dos full disk: no message" \
   'said "$d/LFULL.TXT" "Could not save the game in A:\\ROGUE.SAV"'
-check "dos full disk: partial file left on A:" \
-  '! tr -d "\r" < "$d/DIRA.TXT" | grep -q "^ROGUE "'
+check "dos full disk: the old save on A: changed" 'cmp -s "$d/AOLD.SAV" "$good"'
+check "dos full disk: a file of its own left on A:" \
+  '! tr -d "\r" < "$d/DIRA.TXT" | grep -q "^ROGUE[0-9]"'
+check "dos full disk: a file of its own left on C:" \
+  '! tr -d "\r" < "$d/DIRC.TXT" | grep -q "^ROGUE[0-9]"'
 check "dos full disk: the disk did not fill (the test is wrong)" \
   'tr -d "\r" < "$d/DIRA.TXT" | grep -q "FILLER"'
-check "dos full disk: no save made on C: after" '[ -f "$d/SFULL.SAV" ]'
+check "dos full disk: no save made over C:'s after" \
+  '[ -f "$d/SFULL.SAV" ] && ! cmp -s "$d/SFULL.SAV" "$good"'
 st=$(status "$d" REST)
 check "dos full disk: restore, status $st, not 0" '[ "$st" = 0 ]'
 check "dos full disk: restored, the save was not deleted" '[ ! -f "$d/ROGUE.SAV" ]'
@@ -229,9 +299,23 @@ st=$(status "$h" FULL)
 check "host size limit: status $st, not 0" '[ "$st" = 0 ]'
 check "host size limit: no message" \
   'said "$h/LFULL.TXT" "Could not save the game in X.SAV"'
-check "host size limit: partial file left" '[ ! -f "$h/X.SAV" ]'
+check "host size limit: the old save changed" 'cmp -s "$h/X.SAV" "$good"'
+check "host size limit: a file of its own left" \
+  '! ls "$h" | grep -q "^ROGUE[0-9]"'
 check "host size limit: the game did not go on to quit" \
   'said "$h/LFULL.TXT" "Really quit?"'
+
+st=$(status "$h" OVER)
+check "host overwrite: status $st, not 0" '[ "$st" = 0 ]'
+check "host overwrite: the old save is still there" \
+  '[ -f "$h/Y.SAV" ] && ! cmp -s "$h/Y.SAV" "$good"'
+check "host overwrite: the new save is not read-only" \
+  '[ ! -w "$h/Y.SAV" ] || [ "$(id -u)" = 0 ]'
+check "host overwrite: a file of its own left" '! ls "$h" | grep -q "^ROGUE[0-9]"'
+host "$h" QUIT.TXT Y.SAV > "$h/OOVER2.TXT" 2>&1
+echo $? > "$h/ROVER2.TXT"
+st=$(status "$h" OVER2)
+check "host overwrite: restore, status $st, not 0" '[ "$st" = 0 ]'
 
 echo "badsave ($MACHINE): $pass passed, $fail failed"
 if [ "$fail" -ne 0 ] || [ "${KEEP:-0}" = 1 ]; then

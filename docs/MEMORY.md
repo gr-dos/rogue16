@@ -7,10 +7,10 @@ The issue's aim: 256 KiB of memory or less. `make measure` measures it
 
 | | bytes |
 |---|---:|
-| `ROGUE.EXE` | 132,526 |
-| code (large model, one segment per module) | 115,145 |
-| `DGROUP`: data, BSS and the 8,192-byte stack | 55,248 |
-| loaded, before the heap | 170,400 |
+| `ROGUE.EXE` | 134,766 |
+| code (large model, one segment per module) | 117,306 |
+| `DGROUP`: data, BSS and the 8,192-byte stack | 54,352 |
+| loaded, before the heap | 171,664 |
 
 ## While playing
 
@@ -22,13 +22,13 @@ and never shrinks, and the most stack used, for each game in
 
 | game | most memory | most stack |
 |---|---:|---:|
-| walk | 201,984 | 720 |
-| save (play, save) | 191,856 | 1,698 |
-| save (restore, play) | 192,064 | 1,800 |
-| descend (to level 5) | 202,048 | 1,532 |
-| monkey1 to monkey4 (3,000 random keys each) | 201,568 to 202,144 | 824 |
-| seeds (30 dungeons) | 201,472 to 202,240 | 792 |
-| bignum | 191,328 to 201,712 | 1,800 |
+| walk | 203,248 | 720 |
+| save (play, save) | 193,120 | 2,910 |
+| save (restore, play) | 193,328 | 1,800 |
+| descend (to level 5) | 203,312 | 1,532 |
+| monkey1 to monkey4 (3,000 random keys each) | 202,832 to 203,408 | 824 |
+| seeds (30 dungeons) | 202,736 to 203,504 | 792 |
+| bignum | 192,592 to 202,976 | 2,910 |
 
 The most is reached at the end of a game: the top ten scores are read
 into a table of 10 entries of 1,040 bytes (upstream keeps 1,024 bytes
@@ -36,7 +36,7 @@ for each name, the score file's format). During play the heap holds the
 level's monsters and objects, the curses windows (three of 80 × 25
 cells, 4,000 bytes each) and the item names.
 
-**ROGUE.EXE needs about 202,000 bytes of free conventional memory.**
+**ROGUE.EXE needs about 204,000 bytes of free conventional memory.**
 
 ## On a 256 KB PC
 
@@ -53,7 +53,7 @@ PCs too:
 | 208 KB | 189,696 | fails: out of memory |
 
 So a 256 KB PC runs rogue16 when DOS, drivers and TSRs leave it about
-202 KB. MS-DOS 3.3 and its COMMAND.COM take some 50 to 60 KB, which
+204 KB. MS-DOS 3.3 and its COMMAND.COM take some 50 to 60 KB, which
 leaves 200 to 210 KB on a 256 KB PC with nothing else loaded: enough, but
 little to spare. On 512 KB or 640 KB there is plenty.
 
@@ -71,6 +71,7 @@ every one ends with status 1 and the message, never a hang.
 
 ## The stack
 
-8,192 bytes, of which the games used at most 1,800. It is kept that
+8,192 bytes, of which the games used at most 2,910 (saving, which keeps
+the old save's name on the stack rather than in `DGROUP`). It is kept that
 large for the recursive maze digging of some deeper levels, which the
 test games do not reach, and for the BIOS and DOS, which run on it.

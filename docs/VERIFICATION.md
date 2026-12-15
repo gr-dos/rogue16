@@ -43,14 +43,18 @@ save and restore, high scores and clean exit. 677 comparisons pass.
 
 ### Saves that go wrong (`tests/badsave.sh`)
 
-A good save cut short at 15 lengths, with its version changed, and with
-numbers at and past the edges of a 16-bit `int` and `unsigned int` and
-bad string lengths written into it: on DOS and on the host, each damaged
-one fails to restore with status 1 and a message and is left byte for
-byte, each good one restores and is deleted. A save to a floppy that
-fills part way says so, leaves no partial file, and the game goes on and
-is saved on C: and restored; on the host, the same under `ulimit -f`.
-145 checks pass.
+A good save cut short at 17 lengths; with its version changed or cut
+off; with screen-size records unterminated, negative, 0, too big or junk;
+and with numbers at and past the edges of a 16-bit `int` and `unsigned
+int`, bad string lengths, out-of-range string and room indexes and
+unknown daemons written into it: on DOS and on the host, each damaged one
+fails to restore with status 1 and a message and is left byte for byte,
+each good one restores and is deleted. A save over an old one, to a
+floppy that fills part way, says so, leaves the old save byte for byte
+and no file of its own, and the game goes on and is saved over a
+read-only save on C: and restored; on the host, the same under `ulimit
+-f`, and a save over a read-only one that works. 259 checks pass (the
+patches before 0007 and 0008 fail 58 of them).
 
 ### The screen left behind (`tests/video.sh`)
 

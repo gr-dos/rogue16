@@ -109,16 +109,20 @@ but in the games that use them.
 ## Saves that go wrong
 
 `tests/badsave.sh ROGUET.EXE ROGUE-PORT` (in `make test`): a good save,
-cut short at 15 lengths, with its version changed, and with numbers
-written into it at the edges of a 16-bit `int` and `unsigned int` and a
-negative or huge string length (each of the save's numbers is enciphered
-alone, with a key that does not depend on the data, so the script can
-write any value). Each damaged one must fail to restore with status 1,
-say why, and be left byte for byte; each good one must restore and be
-deleted. Then a save that fails part way: on DOS, to a floppy image all
-but 12 KB full; on the host, under `ulimit -f`. The game must say so,
-delete the partial file and go on; on DOS it is saved again on C: and
-restored.
+cut short at 17 lengths, with its version changed or without its NUL,
+with screen-size records without a NUL, negative, 0, too big or junk,
+and with numbers written into it: at the edges of a 16-bit `int` and
+`unsigned int`, negative or huge string lengths, string and room indexes
+out of range, unknown daemons (each of the save's numbers, and each
+header record, is enciphered alone, with a key that does not depend on
+the data, so the script can write any value). Each damaged one must fail
+to restore with status 1, say why, and be left byte for byte; each good
+one must restore and be deleted. Then a save that fails part way, over
+an old save: on DOS, to a floppy image all but 12 KB full; on the host,
+under `ulimit -f`. The game must say so, leave the old save byte for
+byte and no file of its own, and go on; on DOS it is saved again over a
+read-only save on C: and restored, and on the host over a read-only one
+too.
 
 ## The screen Rogue leaves
 

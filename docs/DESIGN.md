@@ -117,15 +117,20 @@ pass the path, they are in the current directory.
   `ROGUE FILE` restores from a file by name. The save file is in Rogue
   5.4.4's format as it writes it on a 32-bit little-endian machine: every
   number is 4 bytes, little-endian (`patches/0003-int16.patch`).
-- A save is complete or not there: every write, the flush and the
-  close are checked, and if one fails (a full disk, a write-protected
-  floppy) the partial file is deleted, the reason shown, and the game
-  goes on, to be saved again, elsewhere if need be
-  (`patches/0005-save-errors.patch`; upstream ended the program anyway).
+- A save is complete or not there: it is written to a new file,
+  `ROGUEnnn.TMP` in the save's directory, every write, the flush and the
+  close checked, and only then takes the save's name, an old save there
+  moved aside (`ROGUEnnn.BAK`) and deleted after. If anything fails (a
+  full disk, a write-protected floppy) the new file is deleted, an old
+  save is left as it was, the reason shown, and the game goes on, to be
+  saved again, elsewhere if need be (`patches/0005-save-errors.patch`,
+  `0007-save-replace.patch`; upstream ended the program anyway, and
+  deleted an old save before writing).
 - A restored game deletes its save file, as upstream's does, but only
-  once it has read the whole game: a save cut short or damaged, or with a
-  number too big for a 16-bit `int`, is reported and left as it is
-  (`patches/0006-restore-checks.patch`).
+  once it has read the whole game: a save cut short or damaged, with a
+  header that does not end or parse, or with a number too big for a
+  16-bit `int` or that indexes nothing, is reported and left as it is
+  (`patches/0006-restore-checks.patch`, `0008-restore-hardening.patch`).
 - The score file is opened in binary mode, read and written in place.
   It is not locked: DOS runs one program at a time (upstream's
   `LOCKFILE` is for many players on one Unix machine).

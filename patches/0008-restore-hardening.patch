@@ -1,0 +1,360 @@
+Restore: a bounded header, and no value used after a read error
+
+The version is compared with memcmp, its NUL included, and the screen-
+size record must end within its 80 bytes and hold two numbers from 1 to
+1000, parsed with strtol (sscanf's %d overflows on a bigger one).
+
+Every reader of one number sets it to 0 after an error, so no caller
+uses a value left unset, and the locals are set before they are read.
+A negative length or count, a string or stone index below -1, a room
+index out of the table (in a room reference or a monster's goal), an
+unknown daemon and a window bigger than 1000 x 1000 are damage.
+Upstream's daemon reader cleared d_list[count], past the end of the
+table, after its loop; an empty slot is now cleared in the loop.
+
+diff --git a/save.c b/save.c
+index 052b568..f62393e 100644
+--- a/save.c
++++ b/save.c
+@@ -268,6 +268,33 @@ save_file(FILE *savef)
+     exit(0);
+ }
+ 
++/*
++ * screen_size:
++ *	rogue16: the screen-size record, "LINES x COLS\n" in 80 bytes: it
++ *	must end within them, and both numbers be from 1 to 1000 (no
++ *	screen has more; sscanf's %d would overflow on a bigger one).
++ */
++static bool
++screen_size(char *buf, int *lines, int *cols)
++{
++    char *p, *end;
++    long l, c;
++
++    if (memchr(buf, '\0', 80) == NULL)
++	return FALSE;
++    errno = 0;
++    l = strtol(buf, &end, 10);
++    if (end == buf || strncmp(end, " x ", 3) != 0)
++	return FALSE;
++    p = end + 3;
++    c = strtol(p, &end, 10);
++    if (end == p || errno == ERANGE || l < 1 || l > 1000 || c < 1 || c > 1000)
++	return FALSE;
++    *lines = (int) l;
++    *cols = (int) c;
++    return TRUE;
++}
++
+ /*
+  * restore:
+  *	Restore a saved game from a file with elaborate checks for file
+@@ -306,13 +333,14 @@ restore(char *file, char **envp)
+ 	printf("Sorry, %s is not a saved game, or is damaged.\n", file);
+ 	return FALSE;
+     }
+-    if (strcmp(buf, version) != 0)
++    /* rogue16: bounded, the NUL too: a version cut off is not this one */
++    if (memcmp(buf, version, strlen(version) + 1) != 0)
+     {
+ 	fclose(inf);
+ 	printf("Sorry, saved game is out of date.\n");
+ 	return FALSE;
+     }
+-    if (encread(buf,80,inf) != 80 || sscanf(buf,"%d x %d\n", &lines, &cols) != 2)
++    if (encread(buf,80,inf) != 80 || !screen_size(buf, &lines, &cols))
+     {
+ 	fclose(inf);
+ 	printf("Sorry, %s is not a saved game, or is damaged.\n", file);
+diff --git a/state.c b/state.c
+index ab4b7f9..b3a7930 100644
+--- a/state.c
++++ b/state.c
+@@ -128,10 +128,16 @@ rs_read_long(FILE *inf, long *i)
+     unsigned char bytes[4] = {0, 0, 0, 0};
+     unsigned long u;
+ 
++    /*
++     * rogue16: after an error, each number read is 0, here and in the
++     * other readers of one value: no caller sees one left unset
++     */
++    *i = 0;
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+-    rs_read(inf, bytes, 4);
++    if (rs_read(inf, bytes, 4) != 0)
++        return(READSTAT);
+ 
+     u = (unsigned long) bytes[0] | ((unsigned long) bytes[1] << 8)
+         | ((unsigned long) bytes[2] << 16) | ((unsigned long) bytes[3] << 24);
+@@ -154,6 +160,7 @@ rs_read_int(FILE *inf, int *i)
+ {
+     long input = 0;
+ 
++    *i = 0;                     /* rogue16: see rs_read_long */
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+@@ -182,10 +189,12 @@ rs_write_char(FILE *savef, char c)
+ int
+ rs_read_char(FILE *inf, char *c)
+ {
++    *c = 0;                     /* rogue16: see rs_read_long */
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+-    rs_read(inf, c, 1);
++    if (rs_read(inf, c, 1) != 0)
++        *c = 0;
+ 
+     return(READSTAT);
+ }
+@@ -212,7 +221,7 @@ rs_read_chars(FILE *inf, char *i, int count)
+ 
+     rs_read_int(inf, &value);
+     
+-    if (value != count)
++    if (value != count || count < 0)    /* rogue16: no negative size */
+         format_error = TRUE;
+ 
+     rs_read(inf, i, count);
+@@ -257,7 +266,7 @@ rs_write_longs(FILE *savef, long *c, int count)
+ int
+ rs_read_longs(FILE *inf, long *i, int count)
+ {
+-    int n, value;
++    int n, value = 0;
+ 
+     if (read_error || format_error)
+         return(READSTAT);
+@@ -277,7 +286,7 @@ rs_read_longs(FILE *inf, long *i, int count)
+ int
+ rs_read_ints(FILE *inf, int *i, int count)
+ {
+-    int n, value;
++    int n, value = 0;
+     
+     if (read_error || format_error)
+         return(READSTAT);
+@@ -312,6 +321,7 @@ rs_read_boolean(FILE *inf, bool *i)
+ {
+     unsigned char buf = 0;
+     
++    *i = 0;                     /* rogue16: see rs_read_long */
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+@@ -387,10 +397,12 @@ rs_read_short(FILE *inf, short *i)
+     short  input;
+     unsigned char *buf = (unsigned char *)&input;
+     
++    *i = 0;                     /* rogue16: see rs_read_long */
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+-    rs_read(inf, &input, 2);
++    if (rs_read(inf, &input, 2) != 0)
++        return(READSTAT);
+ 
+     if (big_endian)
+     {
+@@ -469,10 +481,12 @@ rs_read_ushort(FILE *inf, unsigned short *i)
+     unsigned short  input;
+     unsigned char *buf = (unsigned char *)&input;
+     
++    *i = 0;                     /* rogue16: see rs_read_long */
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+-    rs_read(inf, &input, 2);
++    if (rs_read(inf, &input, 2) != 0)
++        return(READSTAT);
+ 
+     if (big_endian)
+     {
+@@ -497,6 +511,7 @@ rs_read_uint(FILE *inf, unsigned int *i)
+ {
+     long input = 0;
+ 
++    *i = 0;                     /* rogue16: see rs_read_long */
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+@@ -571,7 +586,7 @@ rs_read_string(FILE *inf, char *s, int max)
+ 
+     rs_read_int(inf, &len);
+ 
+-    if (len > max)
++    if (len > max || len < 0)           /* rogue16: not a length */
+         format_error = TRUE;
+ 
+     rs_read_chars(inf, s, len);
+@@ -588,9 +603,10 @@ rs_read_new_string(FILE *inf, char **s)
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+-    rs_read_int(inf, &len);
+-
+-    if (len < 0)                /* rogue16: not a length */
++    /* rogue16: len is used only if it was read, and is a length */
++    if (rs_read_int(inf, &len) != 0)
++        return(READSTAT);
++    if (len < 0)
+         format_error = TRUE;
+     if (len <= 0 || READSTAT)
+         buf = NULL;
+@@ -686,14 +702,14 @@ rs_write_string_index(FILE *savef, char *master[], int max, const char *str)
+ int
+ rs_read_string_index(FILE *inf, char *master[], int maxindex, char **str)
+ {
+-    int i;
++    int i = 0;
+ 
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+     rs_read_int(inf, &i);
+ 
+-    if (i > maxindex)
++    if (i > maxindex || i < -1)         /* rogue16: -1 is NULL */
+         format_error = TRUE;
+     else if (i >= 0)
+         *str = master[i];
+@@ -783,7 +799,7 @@ rs_write_window(FILE *savef, WINDOW *win)
+ int
+ rs_read_window(FILE *inf, WINDOW *win)
+ {
+-    int row,col,maxlines,maxcols,value,width,height;
++    int row,col,maxlines = 0,maxcols = 0,value = 0,width,height;
+     
+     if (read_error || format_error)
+         return(READSTAT);
+@@ -795,6 +811,9 @@ rs_read_window(FILE *inf, WINDOW *win)
+ 
+     rs_read_int(inf, &maxlines);
+     rs_read_int(inf, &maxcols);
++    /* rogue16: no window is bigger than 1000 x 1000 */
++    if (maxlines < 0 || maxlines > 1000 || maxcols < 0 || maxcols > 1000)
++        format_error = TRUE;
+ 
+     for(row = 0; row < maxlines; row++)
+         for(col = 0; col < maxcols; col++)
+@@ -914,7 +933,7 @@ rs_read_stone_index(FILE *inf, STONE master[], int maxindex, char **str)
+ 
+     rs_read_int(inf,&i);
+ 
+-    if (i > maxindex)
++    if (i > maxindex || i < -1)         /* rogue16: -1 is NULL */
+         format_error = TRUE;
+     else if (i >= 0)
+         *str = master[i].st_name;
+@@ -1150,16 +1169,23 @@ rs_read_daemons(FILE *inf, struct delayed_action *d_list, int count)
+                     break;
+             case 9: d_list[i].d_func = sight;
+                     break;
++            case 0: d_list[i].d_func = NULL;
++                    break;
+             default:d_list[i].d_func = NULL;
++                    format_error = TRUE;    /* rogue16: no such daemon */
+                     break;
+         }
+-    }
+ 
+-    if (d_list[i].d_func == NULL)
+-    {
+-        d_list[i].d_type = 0;
+-        d_list[i].d_arg = 0;
+-        d_list[i].d_time = 0;
++        /*
++         * rogue16: an empty slot is cleared; upstream did this after the
++         * loop, to d_list[count], past the end of the table
++         */
++        if (d_list[i].d_func == NULL)
++        {
++            d_list[i].d_type = 0;
++            d_list[i].d_arg = 0;
++            d_list[i].d_time = 0;
++        }
+     }
+     
+     return(READSTAT);
+@@ -1192,7 +1218,7 @@ int
+ rs_read_obj_info(FILE *inf, struct obj_info *mi, int count)
+ {
+     int n;
+-    int value;
++    int value = 0;
+ 
+     if (read_error || format_error)
+         return(READSTAT);
+@@ -1327,14 +1353,18 @@ rs_write_room_reference(FILE *savef, struct room *rp)
+ int
+ rs_read_room_reference(FILE *inf, struct room **rp)
+ {
+-    int i;
++    int i = 0;
+     
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+     rs_read_int(inf, &i);
+ 
+-    *rp = &rooms[i];
++    /* rogue16: a room, or -1 for none (upstream's &rooms[-1]) */
++    if (i < -1 || i >= MAXROOMS)
++        format_error = TRUE;
++    else
++        *rp = &rooms[i];
+             
+     return(READSTAT);
+ }
+@@ -1444,7 +1474,7 @@ rs_write_object_list(FILE *savef, THING *l)
+ int
+ rs_read_object_list(FILE *inf, THING **list)
+ {
+-    int i, cnt;
++    int i, cnt = 0;
+     THING *l = NULL, *previous = NULL, *head = NULL;
+ 
+     if (read_error || format_error)
+@@ -1501,7 +1531,7 @@ rs_write_object_reference(FILE *savef, THING *list, THING *item)
+ int
+ rs_read_object_reference(FILE *inf, THING *list, THING **item)
+ {
+-    int i;
++    int i = 0;
+     
+     if (read_error || format_error)
+         return(READSTAT);
+@@ -1718,7 +1748,10 @@ rs_read_thing(FILE *inf, THING *t)
+     }
+     else if (listid == 3) /* gold */
+     {
+-        t->_t._t_dest = &rooms[index].r_gold;
++        if (index < 0 || index >= MAXROOMS)     /* rogue16: a room */
++            format_error = TRUE;
++        else
++            t->_t._t_dest = &rooms[index].r_gold;
+     }
+     else
+         t->_t._t_dest = NULL;
+@@ -1777,7 +1810,7 @@ rs_write_thing_list(FILE *savef, THING *l)
+ int
+ rs_read_thing_list(FILE *inf, THING **list)
+ {
+-    int i, cnt;
++    int i, cnt = 0;
+     THING *l = NULL, *previous = NULL, *head = NULL;
+ 
+     if (read_error || format_error)
+@@ -1847,7 +1880,7 @@ rs_write_thing_reference(FILE *savef, THING *list, THING *item)
+ int
+ rs_read_thing_reference(FILE *inf, THING *list, THING **item)
+ {
+-    int i;
++    int i = 0;
+     
+     if (read_error || format_error)
+         return(READSTAT);
