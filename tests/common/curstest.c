@@ -62,6 +62,44 @@ repeat(int n, int c)
     return buf;
 }
 
+/* What wrote each cell (A_GLYPH, A_SCREEN), which winch leaves out. */
+static void
+kinds(void)
+{
+    WINDOW *full, *small;
+    chtype c;
+
+    full = newwin(LINES, COLS, 0, 0);       /* as Rogue's hw */
+    small = newwin(3, 10, 2, 2);            /* as an inventory window */
+
+    mvaddch(5, 5, '@');
+    check(stdscr->_y[5][5] == ('@' | A_GLYPH), "waddch to stdscr: a glyph");
+    check(mvinch(5, 5) == '@', "winch leaves the kind out");
+    standout();
+    mvaddch(5, 6, '-');
+    standend();
+    check(stdscr->_y[5][6] == ('-' | A_STANDOUT | A_GLYPH),
+          "a standout glyph");
+    check(mvinch(5, 6) == ('-' | A_STANDOUT), "winch keeps standout");
+    mvaddstr(0, 0, "Hello");
+    check(stdscr->_y[0][1] == ('e' | A_SCREEN), "waddstr to stdscr: text");
+    mvprintw(23, 0, "Level: %d", 1);
+    check(stdscr->_y[23][7] == ('1' | A_SCREEN), "printw to stdscr: text");
+    mvwaddch(full, 3, 3, ':');
+    check(full->_y[3][3] == (':' | A_GLYPH), "waddch to a full window: a glyph");
+    mvwaddstr(full, 0, 0, "a) food");
+    check(full->_y[0][3] == ('f' & A_CHARTEXT), "waddstr to it: no kind");
+    mvwaddch(small, 0, 0, mvwinch(full, 0, 3));
+    check(small->_y[0][0] == 'f', "waddch to a small window: no kind");
+    c = mvinch(5, 6);
+    mvaddch(5, 5, c);
+    check(stdscr->_y[5][5] == ('-' | A_STANDOUT | A_GLYPH),
+          "waddch of what winch gave: a glyph again");
+    delwin(small);
+    delwin(full);
+    werase(stdscr);
+}
+
 int
 main(void)
 {
@@ -108,8 +146,9 @@ main(void)
 
     wrefresh(w);
     check(screen[0][0] == 'a' && screen[0][4] == 'r', "refresh shows the window");
-
     delwin(w);
+
+    kinds();
     endwin();
     printf("curstest: %d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

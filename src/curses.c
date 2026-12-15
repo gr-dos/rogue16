@@ -206,10 +206,12 @@ putcell(WINDOW *win, chtype c)
     return ERR;
 }
 
-int
-waddch(WINDOW *win, chtype ch)
+/* waddch, with kind (A_GLYPH, A_SCREEN or 0) for the cells it writes. */
+static int
+addch_kind(WINDOW *win, chtype ch, chtype kind)
 {
-    chtype attrs = (chtype) ((ch & A_ATTRIBUTES) | win->_attrs);
+    chtype attrs = (chtype) (((ch & A_ATTRIBUTES) & ~A_KIND)
+                             | win->_attrs | kind);
     unsigned c = ch & A_CHARTEXT;
     char *s;
 
@@ -250,10 +252,19 @@ waddch(WINDOW *win, chtype ch)
 }
 
 int
+waddch(WINDOW *win, chtype ch)
+{
+    return addch_kind(win, ch,
+        (win->_maxy == LINES && win->_maxx == COLS) ? A_GLYPH : 0);
+}
+
+int
 waddstr(WINDOW *win, const char *s)
 {
+    chtype kind = win == stdscr ? A_SCREEN : 0;
+
     while (*s != '\0')
-        if (waddch(win, (chtype) (unsigned char) *s++) == ERR)
+        if (addch_kind(win, (chtype) (unsigned char) *s++, kind) == ERR)
             return ERR;
     return OK;
 }
@@ -331,7 +342,7 @@ mvprintw(int y, int x, const char *fmt, ...)
 chtype
 winch(WINDOW *win)
 {
-    return win->_y[win->_cury][win->_curx];
+    return (chtype) (win->_y[win->_cury][win->_curx] & ~A_KIND);
 }
 
 int

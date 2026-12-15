@@ -29,6 +29,19 @@ typedef unsigned short chtype;
 #define A_STANDOUT 0x0100U
 #define A_ATTRIBUTES 0xff00U
 
+/*
+ * rogue16: what wrote a cell, for the presentation (src/present.c).
+ * winch leaves these out, so Rogue never sees them; they are not saved.
+ *   A_GLYPH   one character added by waddch to a window the size of the
+ *             screen (stdscr, Rogue's hw): a map symbol
+ *   A_SCREEN  text added to stdscr by waddstr or printw: messages, the
+ *             status line, the tombstone
+ * A cell with neither is text in another window, or a blank.
+ */
+#define A_GLYPH  0x0200U
+#define A_SCREEN 0x0400U
+#define A_KIND   (A_GLYPH | A_SCREEN)
+
 /* Keys that the keyboard gives besides characters (src/plat.h). */
 #define KEY_CODE_YES 0x100
 
