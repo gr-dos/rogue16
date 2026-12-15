@@ -1,0 +1,32 @@
+# Numbers past 16 bits: gold and experience set at the first key by the
+# test builds (ROGUE16_PURSE, ROGUE16_EXP; tests/common/setstate.c), as
+# long play would make them. The status line shows them; killing the
+# kestrel adds experience past 40,000, so check_level climbs the long
+# e_levels table; each quit keeps the gold as the score, on both sides of
+# 32,767 and 65,535, and the score list must order them; a game saved
+# with 70,000 gold and 100,000 experience restores with them.
+time 1782907200
+pid 100
+env ROGUE16_PURSE 40000
+env ROGUE16_EXP 40000
+play walk.keys
+env ROGUE16_PURSE 70000
+env ROGUE16_EXP 100000
+play stepsave.keys
+env ROGUE16_PURSE
+env ROGUE16_EXP
+play -r look.keys
+env ROGUE16_PURSE 32767
+play quit.keys
+env ROGUE16_PURSE 32768
+play quit.keys
+env ROGUE16_PURSE 65535
+play quit.keys
+env ROGUE16_PURSE 65536
+play quit.keys
+env ROGUE16_PURSE 1000000
+play quit.keys
+env ROGUE16_PURSE 100
+play quit.keys
+env ROGUE16_PURSE
+play -s

@@ -1,0 +1,57 @@
+#!/bin/sh
+# tests/check-dist - check the DOS package scripts/dist made (make
+# check-dist): exactly ROGUE16/ROGUE.EXE, ROGUE.DOC, README.TXT and
+# COPYING.TXT, in capitals; the EXE the one built; the text files in DOS
+# text (CR LF, no bare LF) with no @...@ left; COPYING.TXT holding Rogue
+# 5.4.4's LICENSE.TXT, rogue16's LICENSE and libc16's and libkitchen16's,
+# each whole; README.TXT naming this version; and the .sha256 right.
+#
+#   tests/check-dist ROGUE.EXE LIBC16_DIR LIBK16_DIR
+set -u
+exe=$1 libc16=$2 libk16=$3
+version=$(cat VERSION)
+zip=build/dist/rogue16-$version-dos.zip
+pass=0 fail=0
+ok()     { pass=$((pass + 1)); }
+not_ok() { echo "FAIL: $*"; fail=$((fail + 1)); }
+check()  { what=$1; shift; if "$@"; then ok; else not_ok "$what"; fi; }
+# dos_text FILE: every line ends CR LF, the last one too
+dos_text() {
+  cr=$(printf '\r')
+  [ -s "$1" ] && [ "$(tail -c 1 "$1" | od -An -c | tr -d ' ')" = '\n' ] &&
+    ! grep -q -v "$cr\$" "$1"
+}
+
+[ -f "$zip" ] || { echo "$zip not found (make dist)" >&2; exit 2; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+names=$(unzip -Z1 "$zip" | tr '\n' ' ')
+check "the zip holds exactly ROGUE16's four files: $names" \
+  [ "$names" = "ROGUE16/ROGUE.EXE ROGUE16/ROGUE.DOC ROGUE16/README.TXT ROGUE16/COPYING.TXT " ]
+check "the .sha256 is the zip's" \
+  sh -c "cd build/dist && sha256sum -c --quiet rogue16-$version-dos.zip.sha256"
+
+unzip -q "$zip" -d "$tmp"
+d=$tmp/ROGUE16
+check "ROGUE.EXE is the one built" cmp -s "$exe" "$d/ROGUE.EXE"
+for f in ROGUE.DOC README.TXT COPYING.TXT; do
+  check "$f has a line without CR LF" dos_text "$d/$f"
+  check "$f has a placeholder left" sh -c "! grep -q '@[A-Z0-9]*@' '$d/$f'"
+done
+tr -d '\r' < "$d/COPYING.TXT" > "$tmp/copying"
+for f in vendor/rogue5.4.4/LICENSE.TXT LICENSE "$libc16/LICENSE" "$libk16/LICENSE"; do
+  check "COPYING.TXT holds $f whole" perl -0777 -e '
+    open my $a, "<", $ARGV[0] or die; open my $b, "<", $ARGV[1] or die;
+    my ($x, $y) = (<$a>, <$b>); $x =~ s/\r//g;
+    exit(index($y, $x) >= 0 ? 0 : 1)' "$f" "$tmp/copying"
+done
+check "README.TXT names version $version" \
+  grep -q "^rogue16 $version: " "$d/README.TXT"
+check "ROGUE.EXE names rogue16 $version" \
+  grep -q -a "rogue16 $version" "$d/ROGUE.EXE"
+check "ROGUE.DOC is the guide" \
+  grep -q "A Guide to the Dungeons of Doom" "$d/ROGUE.DOC"
+
+echo "check-dist: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

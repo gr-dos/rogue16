@@ -1,0 +1,64 @@
+#!/usr/bin/env perl
+# monkey - write a key script of random Rogue commands, for the
+# comparison tests (tests/README.md, "Games").
+#
+#   tests/tools/monkey SEED KEYS > tests/games/NAME.keys
+#
+# The same SEED and KEYS give the same script (its own generator, not
+# Perl's rand). The commands are those a player types in the dungeon,
+# with their item letters and directions, but not Q (quit), S (save), !
+# (shell) or o (options), which tests/games/walk.keys tries on purpose.
+# Every so many keys an Enter, space and Escape end any prompt left open.
+use v5.36;
+
+my ($seed, $count) = @ARGV;
+die "usage: monkey SEED KEYS\n" unless defined $count;
+
+my $x = $seed & 0x7fffffff;
+sub rnd ($n) {
+    $x = ($x * 1103515245 + 12345) & 0x7fffffff;
+    return ($x >> 8) % $n;
+}
+sub pick (@list) { $list[rnd(scalar @list)] }
+
+my @dirs  = qw(h j k l y u b n);
+my @items = ('a' .. 'r');
+my @cmds = (
+    (map { [ 30, $_ ] } @dirs),
+    (map { [ 4, uc $_ ] } @dirs),
+    (map { [ 2, "^" . uc $_ ] } @dirs),
+    [ 2, '{left}' ], [ 2, '{right}' ], [ 2, '{up}' ], [ 2, '{down}' ],
+    [ 1, '{home}' ], [ 1, '{pgup}' ], [ 1, '{end}' ], [ 1, '{pgdn}' ],
+    [ 1, '{cleft}' ], [ 1, '{cright}' ],
+    [ 6, 's' ], [ 3, '.' ], [ 3, ',' ], [ 4, '>' ], [ 1, '<' ],
+    [ 2, sub { 'i' } ], [ 1, sub { 'I' . pick(@items) } ],
+    [ 2, sub { 'e' . pick(@items) } ], [ 2, sub { 'q' . pick(@items) } ],
+    [ 2, sub { 'r' . pick(@items) } ], [ 1, sub { 'w' . pick(@items) } ],
+    [ 1, sub { 'W' . pick(@items) } ], [ 1, 'T' ],
+    [ 1, sub { 'P' . pick(@items) } ], [ 1, sub { 'R' . pick(@items) } ],
+    [ 1, sub { 'd' . pick(@items) } ],
+    [ 1, sub { 't' . pick(@dirs) . pick(@items) } ],
+    [ 1, sub { 'z' . pick(@dirs) . pick(@items) } ],
+    [ 2, sub { 'f' . pick(@dirs) } ], [ 1, sub { 'F' . pick(@dirs) } ],
+    [ 1, sub { 'm' . pick(@dirs) } ], [ 1, sub { '\\^' . pick(@dirs) } ],
+    [ 1, sub { 'c' . pick(@items) . "x\\r" } ],
+    [ 1, 'D' ], [ 1, '^R' ], [ 1, '^P' ], [ 1, '@' ], [ 1, ')' ],
+    [ 1, ']' ], [ 1, '=' ], [ 1, 'a' ], [ 1, 'v' ],
+    [ 1, sub { '/' . pick('@', '%', ':', '!', '?', ']', '=', '/', '\\^', 'A', 'K', 'B') } ],
+    [ 2, sub { (1 + rnd(9)) . pick('s', '.', @dirs) } ],
+    [ 3, '\\s' ], [ 1, '\\e' ],
+);
+my $total = 0;
+$total += $_->[0] for @cmds;
+
+my ($n, $line) = (0, '');
+while ($n < $count) {
+    my $r = rnd($total);
+    my $c;
+    for (@cmds) { $c = $_; last if ($r -= $_->[0]) < 0 }
+    my $k = ref $c->[1] ? $c->[1]->() : $c->[1];
+    $k = "${k}\\r\\s\\e" if ++$n % 50 == 0;
+    $line .= $k;
+    if (length $line >= 70) { say $line; $line = '' }
+}
+say $line if length $line;

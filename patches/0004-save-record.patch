@@ -1,0 +1,15 @@
+Save files: the screen-size record without the stack's old bytes
+
+diff --git a/save.c b/save.c
+index 4a29f24..9ace33b 100644
+--- a/save.c
++++ b/save.c
+@@ -140,6 +140,8 @@ void
+ save_file(FILE *savef)
+ {
+     char buf[80];
++
++    memset(buf, 0, sizeof buf);	/* rogue16: not the stack's old bytes */
+     mvcur(0, COLS - 1, LINES - 1, 0); 
+     putchar('\n');
+     endwin();

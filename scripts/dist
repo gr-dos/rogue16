@@ -1,0 +1,67 @@
+#!/bin/sh
+# scripts/dist - the DOS package, in build/dist (make dist):
+#
+#   rogue16-VERSION-dos.zip
+#                      one directory, ROGUE16, holding ROGUE.EXE,
+#                      ROGUE.DOC (upstream's rogue.doc.in, the Guide to
+#                      the Dungeons of Doom), README.TXT (dist/README.TXT)
+#                      and COPYING.TXT, in DOS text, to unzip anywhere
+#   rogue16-VERSION-dos.zip.sha256
+#                      its SHA-256, as sha256sum writes it
+#   COPYING.TXT        every notice ROGUE.EXE needs: Rogue 5.4.4's
+#                      LICENSE.TXT, verbatim (Toy, Arnold and Wichman;
+#                      Kisseberth; Burren), rogue16's LICENSE, and the MIT
+#                      notices of libc16 and libkitchen16, linked into it
+#
+#   scripts/dist ROGUE.EXE LIBC16_DIR LIBK16_DIR
+#
+# The zip is the same bytes every time from the same commit and
+# ROGUE.EXE: its files have the commit's time, in UTC, and no extra
+# attributes (zip -X -D). tests/check-dist checks it. The release
+# workflow attaches the zip and its .sha256 (README.md, "Releases").
+set -eu
+exe=$1 libc16=$2 libk16=$3
+version=$(cat VERSION)
+vendor=vendor/rogue5.4.4
+out=build/dist
+for f in "$exe" LICENSE $vendor/LICENSE.TXT $vendor/rogue.doc.in \
+  dist/README.TXT "$libc16/LICENSE" "$libk16/LICENSE"; do
+  [ -f "$f" ] || { echo "dist: $f not found" >&2; exit 1; }
+done
+rm -rf "$out"
+mkdir -p "$out/zip/ROGUE16"
+
+dos() { tr -d '\r' | sed 's/$/\r/'; }
+
+part() {
+  printf '\n========================================================================\n%s\n========================================================================\n\n' "$1"
+  tr -d '\r' < "$2"
+}
+{
+  printf 'rogue16 %s: license notices for ROGUE.EXE\n' "$version"
+  printf '\nROGUE.EXE is built from Rogue 5.4.4, with rogue16'"'"'s changes, and\nlinked with libc16 %s and libkitchen16 %s. Their notices follow,\neach as its source has it.\n' \
+    "$(cat "$libc16/VERSION")" "$(cat "$libk16/VERSION")"
+  part "Rogue 5.4.4 (rogue5.4.4-src.tar.gz, rogueforge.net): its LICENSE.TXT" $vendor/LICENSE.TXT
+  part "rogue16 (https://github.com/gr-dos/rogue16): LICENSE, for its own files; its changes to Rogue's files are under Rogue's license" LICENSE
+  part "libc16 (https://github.com/gr-dos/libc16), linked into ROGUE.EXE: LICENSE" "$libc16/LICENSE"
+  part "libkitchen16 (https://github.com/gr-dos/libkitchen16), linked into ROGUE.EXE: LICENSE" "$libk16/LICENSE"
+} | dos > "$out/COPYING.TXT"
+
+pkg=$out/zip/ROGUE16
+cp "$exe" "$pkg/ROGUE.EXE"
+cp "$out/COPYING.TXT" "$pkg/COPYING.TXT"
+# The guide names the program @PROGRAM@ once, in "rogue -s".
+sed 's/@PROGRAM@/rogue/g' $vendor/rogue.doc.in | dos > "$pkg/ROGUE.DOC"
+sed "s/@VERSION@/$version/g; s/@LIBC16@/$(cat "$libc16/VERSION")/; s/@LIBK16@/$(cat "$libk16/VERSION")/" \
+  dist/README.TXT | dos > "$pkg/README.TXT"
+
+zip=rogue16-$version-dos.zip
+stamp=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S 2>/dev/null ||
+  echo 202601010000.00)
+TZ=UTC touch -t "$stamp" "$pkg"/* "$pkg"
+chmod 644 "$pkg"/*
+(cd "$out/zip" && TZ=UTC zip -q -X -D "../$zip" \
+  ROGUE16/ROGUE.EXE ROGUE16/ROGUE.DOC ROGUE16/README.TXT ROGUE16/COPYING.TXT)
+rm -rf "$out/zip"
+(cd "$out" && sha256sum "$zip" > "$zip.sha256")
+ls -l "$out"

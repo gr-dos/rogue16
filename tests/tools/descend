@@ -1,0 +1,142 @@
+#!/usr/bin/env perl
+# descend - write a key script that plays down the dungeon, for
+# tests/games/descend.keys (tests/README.md, "Games").
+#
+#   tests/tools/descend ROGUE-PORT TIME PID LEVEL MAXKEYS > KEYS
+#
+# It plays the host build (build/host/rogue-port) with the keys so far,
+# reads the last screen from its log, and adds the next few keys: on a
+# --More--, a space; if the stairs (%) are known, the way to them, then
+# >; otherwise the way to the nearest place next to unexplored screen,
+# searching (s) when there is none. Monsters in the way are fought by
+# walking into them. It stops at LEVEL, or after MAXKEYS keys, and
+# fails if the game ends first. The keys depend only on the game, so the
+# same arguments give the same script, which tests/compare.sh then plays
+# on every build.
+use v5.36;
+use File::Temp qw(tempdir);
+use File::Spec;
+
+my ($rogue, $time, $pid, $goal, $max) = @ARGV;
+die "usage: descend ROGUE-PORT TIME PID LEVEL MAXKEYS\n" unless defined $max;
+my $dir = tempdir(CLEANUP => 1);
+$rogue = File::Spec->rel2abs($rogue);
+my @keys;              # script tokens
+my %stairs;            # level => [y, x], once seen
+my %visits;            # "level y x" => times stood there
+
+sub screen {
+    open my $k, '>', "$dir/K.TXT" or die;
+    print $k join('', @keys), "\n";
+    close $k;
+    local %ENV = (%ENV, ROGUE16_KEYS => 'K.TXT', ROGUE16_LOG => 'L.TXT',
+        ROGUE16_TIME => $time, ROGUE16_PID => $pid, ROGUE16_HOME => '',
+        ROGUEOPTS => 'name=Tester');
+    unlink "$dir/L.TXT";
+    my $rc = system("cd $dir && $rogue < /dev/null > /dev/null 2>&1") >> 8;
+    open my $l, '<', "$dir/L.TXT" or die "no log\n";
+    my @lines = <$l>;
+    chomp @lines;
+    my $i = $#lines;
+    $i-- while $i >= 0 && $lines[$i] !~ /^=== /;
+    die "the game ended (status $rc)\n" if $lines[$i] !~ /end of keys/;
+    my @s = @lines[$i + 1 .. $i + 25];
+    $_ = sprintf '%-80s', $_ // '' for @s;
+    return @s;
+}
+
+my %dir = (h => [0, -1], j => [1, 0], k => [-1, 0], l => [0, 1],
+    y => [-1, -1], u => [-1, 1], b => [1, -1], n => [1, 1]);
+# floor, passage, door, stairs, items, and monsters, which are fought by
+# walking into them
+my $walk = qr/[.#+%A-Z!?\]=\/*:,\$^)]/;
+my %mem;               # "level y x" => what was last seen there, not @
+our $level = 1;
+
+# path: the keys from (y, x) to the nearest cell for which $want is true
+sub path ($s, $y, $x, $want) {
+    my %prev = ("$y $x" => undef);
+    my @q = ([$y, $x]);
+    while (my $c = shift @q) {
+        my ($cy, $cx) = @$c;
+        if (($cy != $y || $cx != $x) && $want->($cy, $cx)) {
+            my @p;
+            my $k = "$cy $cx";
+            while (defined $prev{$k}) { unshift @p, $prev{$k}[1]; $k = $prev{$k}[0] }
+            return @p;
+        }
+        DIR: for my $d (sort keys %dir) {
+            my ($ny, $nx) = ($cy + $dir{$d}[0], $cx + $dir{$d}[1]);
+            next if $ny < 1 || $ny > 22 || $nx < 0 || $nx > 79;
+            next if exists $prev{"$ny $nx"};
+            my $ch = substr($s->[$ny], $nx, 1);
+            next unless $ch =~ $walk;
+            # no diagonal step into or out of a doorway
+            if ($dir{$d}[0] && $dir{$d}[1]) {
+                my $here = substr($s->[$cy], $cx, 1);
+                $here = $mem{"$level $cy $cx"} // '.' if $here eq '@';
+                next if $here eq '+' || $ch eq '+';
+                # and, as Rogue's diag_ok has it, both corners passable
+                for my $corner (substr($s->[$cy], $nx, 1), substr($s->[$ny], $cx, 1)) {
+                    next DIR if $corner =~ /[ |\-]/;
+                }
+            }
+            $prev{"$ny $nx"} = ["$cy $cx", $d];
+            push @q, [$ny, $nx];
+        }
+    }
+    return;
+}
+
+while (@keys < $max) {
+    my @s = screen();
+    if ($s[0] =~ /--More--/) { push @keys, '\s'; next }
+    ($level) = ($s[23] . $s[24]) =~ /Level: *(\d+)/;
+    last if $level >= $goal;
+    my ($y, $x);
+    for my $r (1 .. 22) {
+        my $c = index($s[$r], '@');
+        if ($c >= 0) { ($y, $x) = ($r, $c); last }
+    }
+    die "no \@ on the screen\n" unless defined $y;
+    $visits{"$level $y $x"}++;
+    for my $r (1 .. 22) {
+        for my $c (0 .. 79) {
+            my $ch = substr($s[$r], $c, 1);
+            $mem{"$level $r $c"} = $ch if $ch =~ /[.#+%]/;
+        }
+    }
+    for my $r (1 .. 22) {
+        my $c = index($s[$r], '%');
+        $stairs{$level} = [$r, $c] if $c >= 0;
+    }
+    if (my $st = $stairs{$level}) {
+        if ($st->[0] == $y && $st->[1] == $x) { push @keys, '>'; next }
+        my @p = path(\@s, $y, $x, sub ($cy, $cx) { $cy == $st->[0] && $cx == $st->[1] });
+        if (@p) { push @keys, @p[0 .. ($#p < 3 ? $#p : 3)]; next }
+    }
+    # explore: the nearest walkable cell beside blank screen, least visited
+    my @p = path(\@s, $y, $x, sub ($cy, $cx) {
+        return 0 if ($visits{"$level $cy $cx"} // 0) > 2;
+        for my $d (values %dir) {
+            my ($ny, $nx) = ($cy + $d->[0], $cx + $d->[1]);
+            next if $ny < 1 || $ny > 22 || $nx < 0 || $nx > 79;
+            my $here = substr($s[$cy], $cx, 1);
+            return 1 if substr($s[$ny], $nx, 1) eq ' ' && $here =~ /[#+]/;
+        }
+        return 0;
+    });
+    if (@p) { push @keys, @p[0 .. ($#p < 3 ? $#p : 3)]; next }
+    push @keys, '5s';
+    %visits = map { $_ => 0 } keys %visits if @keys % 40 == 0;
+}
+my @s = screen();
+my ($got) = ($s[23] . $s[24]) =~ /Level: *(\d+)/;
+if ($got < $goal) { print STDERR "$_\n" for @s; print STDERR join("", @keys), "\n"; die "reached level $got of $goal in $max keys\n" }
+my $line = '';
+for (@keys) {
+    $line .= $_;
+    if (length $line >= 70) { say $line; $line = '' }
+}
+say $line if length $line;
+say STDERR "descend: level $got in ", scalar @keys, " keys";

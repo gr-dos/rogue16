@@ -1,0 +1,5 @@
+# 3,000 random commands (tests/tools/monkey 3 3000), then the scores.
+time 1234567890
+pid 33
+play monkey3.keys
+play -s

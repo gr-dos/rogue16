@@ -1,0 +1,175 @@
+# Out of memory at every allocation of the walk game, one by one: the
+# test builds fail the Nth (ROGUE16_FAILALLOC, src/alloc.c), as a PC
+# without enough memory would. Allocations 1 to 51 are at start-up (the
+# item names, the curses windows stdscr, curscr and hw, the first level),
+# 52 in play and 53 the score list at the end. Each must end the game
+# with status 1 and "rogue: out of memory", the screen given back,
+# never a hang or a write through a null pointer; DOS must do the same
+# as the host. Upstream's game code allocates without the check, so it
+# is not compared.
+noupstream
+time 1782940000
+pid 100
+env ROGUE16_FAILALLOC 1
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 2
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 3
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 4
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 5
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 6
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 7
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 8
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 9
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 10
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 11
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 12
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 13
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 14
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 15
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 16
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 17
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 18
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 19
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 20
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 21
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 22
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 23
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 24
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 25
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 26
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 27
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 28
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 29
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 30
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 31
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 32
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 33
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 34
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 35
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 36
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 37
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 38
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 39
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 40
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 41
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 42
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 43
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 44
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 45
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 46
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 47
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 48
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 49
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 50
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 51
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 52
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC 53
+play walk.keys
+expect 1 rogue: out of memory
+env ROGUE16_FAILALLOC
+# with no failure, the same game goes to its end
+play walk.keys
+expect 0

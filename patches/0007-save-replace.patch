@@ -1,0 +1,154 @@
+Save: keep an old save until the new one is whole
+
+0005 deleted a save being overwritten before the new one was written,
+so a failed save lost the old one. The game is now written to a new
+file, ROGUEnnn.TMP, in the save's directory; only when it is whole is
+the old save moved aside (ROGUEnnn.BAK, made writable first, as DOS
+renames no read-only file), the new one given its name and the old one
+deleted. If that rename fails, the old save gets its name back. A save
+that fails leaves the old one byte for byte.
+
+The new names take 128 bytes (a DOS path is at most 80), and 0005's
+copy of the old name is on the stack: DGROUP, whose size is memory
+taken for good on DOS, does not grow by 2 KB of name buffers.
+
+diff --git a/save.c b/save.c
+index 08c6fb2..052b568 100644
+--- a/save.c
++++ b/save.c
+@@ -26,6 +26,83 @@ extern char version[], encstr[];
+ 
+ static STAT sbuf;
+ 
++/*
++ * rogue16: save_game writes the game to tmp_name, a new file in the
++ * directory of file_name, and save_file puts it in file_name's place only
++ * when it is whole; so a save that fails leaves an old save there as it
++ * was.  tmp_name empty: save_file writes file_name itself (auto_save).
++ */
++#define TMP_MAX_NAME 128		/* a DOS path is at most 80 */
++static char tmp_name[TMP_MAX_NAME];
++
++/*
++ * rogue16: a name for a new file in the directory of file: ROGUEnnn.ext,
++ * which does not exist yet, into buf (TMP_MAX_NAME bytes); FALSE if there
++ * is none to be had.
++ */
++static bool
++temp_name(const char *file, const char *ext, char *buf)
++{
++    char *base;
++    int n;
++    STAT sb;
++
++    if (strlen(file) + 13 > TMP_MAX_NAME)
++	return FALSE;
++    strcpy(buf, file);
++    base = buf;
++    for (n = 0; buf[n] != '\0'; n++)
++	if (buf[n] == '/' || buf[n] == '\\' || buf[n] == ':')
++	    base = &buf[n + 1];
++    for (n = 0; n < 1000; n++)
++    {
++	sprintf(base, "ROGUE%03d.%s", n, ext);
++	if (stat(buf, &sb) < 0)
++	    return TRUE;
++    }
++    return FALSE;
++}
++
++/*
++ * rogue16: put the whole save tmp in dest's place.  An old dest is moved
++ * aside first and deleted only once tmp has its name; if tmp cannot take
++ * it, the old one gets its name back.  FALSE (errno says why) if the old
++ * save is still there, untouched.
++ */
++static bool
++replace_file(char *tmp, char *dest)
++{
++    char bak[TMP_MAX_NAME];
++    STAT sb;
++    int err;
++
++    if (stat(dest, &sb) < 0)
++	return rename(tmp, dest) == 0;
++    if (!temp_name(dest, "BAK", bak))
++    {
++	errno = EEXIST;
++	return FALSE;
++    }
++    md_chmod(dest, 0600);		/* DOS renames no read-only file */
++    if (rename(dest, bak) != 0)
++    {
++	err = errno;
++	md_chmod(dest, 0400);
++	errno = err;
++	return FALSE;
++    }
++    if (rename(tmp, dest) != 0)
++    {
++	err = errno;
++	rename(bak, dest);
++	md_chmod(dest, 0400);
++	errno = err;
++	return FALSE;
++    }
++    md_unlink(bak);
++    return TRUE;
++}
++
+ /*
+  * save_game:
+  *	Implement the "save game" command
+@@ -37,7 +114,7 @@ save_game()
+     FILE *savef;
+     int c;
+     auto char buf[MAXSTR];
+-    static char old_name[MAXSTR];
++    char old_name[MAXSTR];	/* rogue16: on the stack, not in DGROUP */
+ 
+     /*
+      * get file name
+@@ -102,11 +179,16 @@ gotfile:
+ 		    msg("Please answer Y or N");
+ 	    }
+ 	    msg("file name: %s", buf);
+-	    md_unlink(buf);	/* rogue16: the file to overwrite, not the last save */
++	    /* rogue16: the old save stays until the new one is whole */
+ 	}
+ 	strcpy(old_name, file_name);	/* rogue16: back to it if it fails */
+ 	strcpy(file_name, buf);
+-	if ((savef = fopen(file_name, "wb")) == NULL)
++	if (!temp_name(file_name, "TMP", tmp_name))
++	{
++	    savef = NULL;
++	    msg("Could not save the game in %s: no name for a new file", file_name);
++	}
++	else if ((savef = fopen(tmp_name, "wb")) == NULL)
+ 	    msg(strerror(errno));
+     } while (savef == NULL);
+ 
+@@ -131,6 +213,7 @@ auto_save(int sig)
+     NOOP(sig);
+ 
+     md_ignoreallsignals();
++    tmp_name[0] = '\0';		/* rogue16: straight to file_name */
+     if (file_name[0] != '\0' && ((savef = fopen(file_name, "wb")) != NULL ||
+ 	(md_unlink_open_file(file_name, savef) >= 0 && (savef = fopen(file_name, "wb")) != NULL)))
+ 	    save_file(savef);
+@@ -165,11 +248,14 @@ save_file(FILE *savef)
+     ok = fflush(savef) == 0 && ok;
+     ok = !ferror(savef) && ok;
+     ok = fclose(savef) == 0 && ok;
++    if (ok && tmp_name[0] != '\0' && !replace_file(tmp_name, file_name))
++	ok = FALSE;
+     if (!ok)
+     {
+ 	int err = errno;
+ 
+-	md_unlink(file_name);
++	md_unlink(tmp_name[0] != '\0' ? tmp_name : file_name);
++	tmp_name[0] = '\0';
+ 	msg("Could not save the game in %s: %s", file_name,
+ 	    err != 0 ? strerror(err) : "write error");
+ 	return;

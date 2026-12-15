@@ -1,0 +1,28 @@
+# walk: the commands a player tries first, each checked on DOS against
+# the host builds (tests/README.md). Spaces only lay the script out; \s
+# is the space bar. A space and an Escape after each command end any
+# --More-- (space) or prompt (Escape) it leaves, so that the next
+# command starts afresh; the screens that cover the map wait for the
+# space bar.
+i \s                    # inventory
+h\s\e j\s\e k\s\e l\s\e y\s\e u\s\e b\s\e n\s\e                  # a step each way
+{left}\s\e {right}\s\e {up}\s\e {down}\s\e               # the cursor keys
+{home}\s\e {end}\s\e {pgup}\s\e {pgdn}\s\e {kp5}\s\e
+{cleft}\s\e {cright}\s\e {chome}\s\e {cend}\s\e          # Ctrl and them: run
+{cpgup}\s\e {cpgdn}\s\e
+H\s\e J\s\e K\s\e L\s\e         # run
+s\s\e .\s\e 5s\s\e 3.\s\e       # search, rest, and with counts
+@\s\e )\s\e ]\s\e =\s\e         # stats, weapon, armor, rings
+?h\s\e                    # help for one key
+?* \s \s \s \e          # all the help
+/% \s\e                   # identify a character
+D * \s \e               # discoveries
+v \s\e                    # version
+^P \s\e ^R \s\e             # the last message, redraw
+Ib \s\e                   # one item
+o \e \s                  # the options screen
+c a x \r \s\e             # call an item
+x \s\e                    # an unknown command
+^C n \s\e                 # Ctrl-C: really quit? no
+Q y                     # quit
+\r                      # [Press return to continue]

@@ -1,0 +1,105 @@
+Save: check every write; on failure delete the file and play on
+
+Upstream ignores write errors when saving, then ends the program: a
+full disk lost the game and left a partial file that looked like a save.
+Every write, the flush and the close are checked before the screen is
+left; on failure the partial file is deleted, the reason shown, and the
+game goes on, to be saved elsewhere. Overwriting an existing save deletes
+that file, not the previous save's name.
+
+diff --git a/save.c b/save.c
+index 9ace33b..e63adeb 100644
+--- a/save.c
++++ b/save.c
+@@ -37,6 +37,7 @@ save_game()
+     FILE *savef;
+     int c;
+     auto char buf[MAXSTR];
++    static char old_name[MAXSTR];
+ 
+     /*
+      * get file name
+@@ -101,15 +102,20 @@ gotfile:
+ 		    msg("Please answer Y or N");
+ 	    }
+ 	    msg("file name: %s", buf);
+-	    md_unlink(file_name);
++	    md_unlink(buf);	/* rogue16: the file to overwrite, not the last save */
+ 	}
++	strcpy(old_name, file_name);	/* rogue16: back to it if it fails */
+ 	strcpy(file_name, buf);
+ 	if ((savef = fopen(file_name, "wb")) == NULL)
+ 	    msg(strerror(errno));
+     } while (savef == NULL);
+ 
+     save_file(savef);
+-    /* NOTREACHED */
++    /*
++     * rogue16: save_file returns only when the game could not be saved
++     * (it has said why); the game goes on, to be saved again.
++     */
++    strcpy(file_name, old_name);
+ }
+ 
+ /*
+@@ -140,19 +146,39 @@ void
+ save_file(FILE *savef)
+ {
+     char buf[80];
++    size_t vlen = strlen(version) + 1;
++    int ok;
+ 
++    /*
++     * rogue16: every write, the flush and the close are checked before
++     * the screen is left, and only a complete save ends the program.  If
++     * anything fails (a full disk, say), the partial file is deleted, so
++     * that it is never taken for a saved game, and save_file returns to
++     * the game with the reason.
++     */
+     memset(buf, 0, sizeof buf);	/* rogue16: not the stack's old bytes */
++    errno = 0;
++    ok = encwrite(version, vlen, savef) == vlen;
++    sprintf(buf,"%d x %d\n", LINES, COLS);
++    ok = ok && encwrite(buf,80,savef) == 80;
++    ok = ok && rs_save_file(savef) == 0;
++    ok = fflush(savef) == 0 && ok;
++    ok = !ferror(savef) && ok;
++    ok = fclose(savef) == 0 && ok;
++    if (!ok)
++    {
++	int err = errno;
++
++	md_unlink(file_name);
++	msg("Could not save the game in %s: %s", file_name,
++	    err != 0 ? strerror(err) : "write error");
++	return;
++    }
++    md_chmod(file_name, 0400);
+     mvcur(0, COLS - 1, LINES - 1, 0); 
+     putchar('\n');
+     endwin();
+     resetltchars();
+-    md_chmod(file_name, 0400);
+-    encwrite(version, strlen(version)+1, savef);
+-    sprintf(buf,"%d x %d\n", LINES, COLS);
+-    encwrite(buf,80,savef);
+-    rs_save_file(savef);
+-    fflush(savef);
+-    fclose(savef);
+     exit(0);
+ }
+ 
+diff --git a/state.c b/state.c
+index 5029a2f..ed95efa 100644
+--- a/state.c
++++ b/state.c
+@@ -1909,8 +1909,7 @@ rs_read_places(FILE *inf, PLACE *places, int count)
+ int
+ rs_save_file(FILE *savef)
+ {
+-    if (write_error)
+-        return(WRITESTAT);
++    write_error = FALSE;	/* rogue16: a save after a failed one */
+ 
+     rs_write_boolean(savef, after);                 /* 1  */    /* extern.c */
+     rs_write_boolean(savef, again);                 /* 2  */
