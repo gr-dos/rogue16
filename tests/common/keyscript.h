@@ -18,9 +18,12 @@ int ks_next(FILE *f, char *label, int labelsize);
 /*
  * Write a screen to the log: a header with the number of the key about
  * to be read, its label and the cursor, then the 25 lines of 80 cells
- * (character in the low byte, 1 in the high byte for standout),
- * trailing blanks dropped, then a line for each line with standout
- * cells, marking them with ^.
+ * (as video memory holds them: the character in the low byte, the
+ * attribute in the high one), trailing blanks dropped; then a line for
+ * each line with standout cells (attribute 70h), marking them with ^;
+ * then, for each line with a cell of another attribute than 07h or 70h,
+ * a line of its 80 attributes in hex.  A screen of only 07h and 70h, as
+ * Rogue's Unix presentation has, has no such lines.
  */
 void ks_dump(FILE *log, long n, const char *label, const unsigned short *cells,
              int cury, int curx);

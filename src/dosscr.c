@@ -7,9 +7,8 @@
  * active page.  Otherwise it sets mode 7 if the equipment word says the
  * display is monochrome, else mode 3.  Mode 2 or 3 with a monochrome
  * display in the equipment word is not kept: an MDA or Hercules card has
- * no B800h (DOSBox-X's start that way), so it gets mode 7 too.  Normal
- * cells have attribute 07h and standout ones 70h (reverse video), which
- * every adapter shows, in colour or not.
+ * no B800h (DOSBox-X's start that way), so it gets mode 7 too.  Each
+ * cell gets the character and attribute plat_put is given.
  *
  * When it sets a mode, plat_scr_end sets back the screen it found: the
  * mode; its lines (43 or 50 on an EGA or VGA, 28 on a VGA), from the
@@ -22,9 +21,6 @@
  */
 #include <dos.h>
 #include "plat.h"
-
-#define ATTR_NORMAL   0x07
-#define ATTR_STANDOUT 0x70
 
 static unsigned short __far *video;  /* the page's first cell */
 static unsigned char page;           /* the active display page */
@@ -170,8 +166,7 @@ void
 plat_put(int y, int x, int ch, int attr)
 {
     video[y * PLAT_COLS + x] = (unsigned short)
-        (((attr == PLAT_STANDOUT ? ATTR_STANDOUT : ATTR_NORMAL) << 8)
-         | (ch & 0xff));
+        (((attr & 0xff) << 8) | (ch & 0xff));
 }
 
 void

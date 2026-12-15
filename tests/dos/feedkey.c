@@ -66,8 +66,7 @@ dump(const char *label)
     video = (unsigned short __far *) MK_FP(mode == 7 ? 0xb000 : 0xb800,
         *(unsigned __far *) MK_FP(0x40, 0x4e));
     for (i = 0; i < PLAT_LINES * PLAT_COLS; i++)
-        cells[i] = (unsigned short) ((video[i] & 0xff)
-            | (((video[i] >> 8) == 0x70) ? 0x100 : 0));
+        cells[i] = video[i];
     r.h.ah = 0x03;                      /* the cursor */
     r.h.bh = page;
     int86(0x10, &r, &r);

@@ -34,7 +34,7 @@ void
 plat_put(int y, int x, int ch, int attr)
 {
     cells[y * PLAT_COLS + x] = (unsigned short) ((ch & 0xff)
-        | (attr == PLAT_STANDOUT ? 0x100 : 0));
+        | ((attr & 0xff) << 8));
 }
 
 void

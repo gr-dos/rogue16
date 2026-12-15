@@ -127,6 +127,7 @@ ks_dump(FILE *log, long n, const char *label, const unsigned short *cells,
 {
     char line[PLAT_COLS + 1];
     int y, x, end, so;
+    unsigned a;
 
     fprintf(log, "=== %ld %s at %d,%d\n", n, label, cury, curx);
     for (y = 0; y < PLAT_LINES; y++)
@@ -145,7 +146,7 @@ ks_dump(FILE *log, long n, const char *label, const unsigned short *cells,
         for (so = end = x = 0; x < PLAT_COLS; x++)
         {
             line[x] = ' ';
-            if (cells[y * PLAT_COLS + x] >> 8)
+            if ((cells[y * PLAT_COLS + x] >> 8) == 0x70)
             {
                 line[x] = '^';
                 end = x + 1;
@@ -155,6 +156,21 @@ ks_dump(FILE *log, long n, const char *label, const unsigned short *cells,
         line[end] = '\0';
         if (so)
             fprintf(log, "standout %2d %s\n", y, line);
+    }
+    for (y = 0; y < PLAT_LINES; y++)
+    {
+        for (x = 0; x < PLAT_COLS; x++)
+        {
+            a = cells[y * PLAT_COLS + x] >> 8;
+            if (a != 0x07 && a != 0x70)
+                break;
+        }
+        if (x == PLAT_COLS)
+            continue;
+        fprintf(log, "attr %2d ", y);
+        for (x = 0; x < PLAT_COLS; x++)
+            fprintf(log, "%02X", cells[y * PLAT_COLS + x] >> 8);
+        fprintf(log, "\n");
     }
     fflush(log);        /* all of it there, should the game hang */
 }
