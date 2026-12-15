@@ -48,7 +48,7 @@ ROGUE_NAMES = vers extern armor chase command daemon daemons fight init io \
               things weapons wizard
 # rogue16's: the curses subset, the md_ functions (mdkey.c: the keys),
 # the program's directory, and the DOS screen and keyboard.
-R16_NAMES   = curses present alloc mddos mdkey progdir dosscr
+R16_NAMES   = curses present cmdline alloc mddos mdkey progdir dosscr
 KEY_NAME    = doskey
 
 # Large model, 8086 instructions, as a consumer of libc16 and
@@ -72,7 +72,7 @@ LIBS        = library $(LIBK16L) library $(LIBC16L)
 ROGUE_OBJS  = $(ROGUE_NAMES:%=$(OBJ)/%.obj) $(R16_NAMES:%=$(OBJ)/%.obj)
 PATCHES     = $(sort $(wildcard patches/*.patch))
 R16_HDRS    = src/curses.h src/config.h src/plat.h src/progdir.h src/alloc.h \
-              src/present.h
+              src/present.h src/cmdline.h
 
 all: build/ROGUE.EXE
 
@@ -172,7 +172,7 @@ HOST        := build/host
 HOSTCC      ?= gcc
 HOST_CFLAGS  = -m32 -std=gnu17 -O1 -fwrapv -w -DROGUE16_HOST -DROGUE16_ALLOC_TEST \
                -Isrc -Itests/common
-HOST_R16    = src/curses.c src/present.c src/alloc.c src/mdkey.c tests/host/hostplat.c \
+HOST_R16    = src/curses.c src/present.c src/cmdline.c src/alloc.c src/mdkey.c tests/host/hostplat.c \
               tests/host/mdhost.c tests/common/keyscript.c tests/common/setstate.c
 HOST_DEPS   = $(HOST_R16) $(R16_HDRS) tests/common/keyscript.h
 

@@ -1,0 +1,12 @@
+# rogue16's own options (src/cmdline.c), which upstream does not have:
+# the usage, a presentation that is not one, the value in capitals with
+# -s after it, and /? anywhere on the line.
+noupstream
+play --help
+expect 0
+play --presentation=ega
+expect 1 rogue: no presentation 'ega'
+play --presentation=DOS -s
+expect 0
+play -s /?
+expect 0

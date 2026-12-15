@@ -1,0 +1,25 @@
+Command line: rogue16's own options (--presentation=, --help) taken out of argv first
+
+src/cmdline.c reads and removes them, so main reads what is left as
+Rogue 5.4.4 does.
+
+diff --git a/main.c b/main.c
+index 44a426d..e5897af 100644
+--- a/main.c
++++ b/main.c
+@@ -14,6 +14,7 @@
+ #include <time.h>
+ #include <curses.h>
+ #include "rogue.h"
++#include "cmdline.h"
+ 
+ /*
+  * main:
+@@ -26,6 +27,7 @@ main(int argc, char **argv)
+     long lowtime;
+ 
+     md_init();
++    md_cmdline(&argc, argv);	/* rogue16: --presentation= and --help */
+ 
+ #ifdef MASTER
+     /*

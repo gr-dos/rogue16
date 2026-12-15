@@ -32,7 +32,7 @@
 /* The host build of upstream's sources, which has no --presentation,
    is built with PRESENT_DEFAULT=PRESENT_UNIX (the Makefile). */
 #ifndef PRESENT_DEFAULT
-#define PRESENT_DEFAULT PRESENT_UNIX
+#define PRESENT_DEFAULT PRESENT_DOS
 #endif
 
 int present_mode = PRESENT_DEFAULT;
