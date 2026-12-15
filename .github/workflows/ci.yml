@@ -22,7 +22,7 @@ jobs:
       - name: Install DOSBox-X, patch, zip and gcc-multilib
         run: |
           sudo apt-get update
-          sudo apt-get install -y dosbox-x patch zip gcc-multilib
+          sudo apt-get install -y dosbox-x patch zip gcc-multilib dosfstools mtools
 
       - name: Check the vendored Rogue 5.4.4 source
         run: make check-vendor

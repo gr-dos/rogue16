@@ -63,7 +63,7 @@ mkdir -p "$work/dos" "$work/port" "$work/upstream"
 for game in $games; do
   spec=$top/tests/games/$game.game
   [ -f "$spec" ] || { echo "no game $game" >&2; exit 2; }
-  time=0 pid=0 i=0
+  time=0 pid=0 i=0 envs='' builds='port upstream'
   d=$work/dos/$game
   for b in dos port upstream; do mkdir -p "$work/$b/$game"; done
   cp "$roguet" "$d/ROGUET.EXE"
@@ -76,6 +76,19 @@ for game in $games; do
             printf 'set ROGUE16_TIME=%s\r\n' "$rest" >> "$d/GAME.BAT" ;;
       pid)  pid=$rest
             printf 'set ROGUE16_PID=%s\r\n' "$rest" >> "$d/GAME.BAT" ;;
+      env)  # env NAME [VALUE]: set (or, with no value, unset) for the
+            # plays that follow
+            set -- $rest
+            name=$1 value=${2:-}
+            envs=$(printf '%s\n' $envs | grep -v "^$name=" | tr '\n' ' ')
+            [ -n "$value" ] && envs="$envs $name=$value"
+            printf 'set %s=%s\r\n' "$name" "$value" >> "$d/GAME.BAT" ;;
+      expect) # expect STATUS [TEXT]: the last play's exit status, and
+            # text its standard error (host) holds
+            printf '%s\n' "$rest" > "$work/port/$game/X$i.TXT" ;;
+      noupstream) # the game is not upstream's: compare DOS and port only
+            builds=port
+            : > "$work/port/$game/NOUPSTREAM" ;;
       play)
         i=$((i + 1))
         args='' keys=''
@@ -93,12 +106,12 @@ for game in $games; do
           >> "$d/GAME.BAT"
         printf 'ROGUET%s <NUL >O%s.TXT\r\ncall RC %s\r\n' "$args" $i $i >> "$d/GAME.BAT"
         printf 'if exist ROGUE.SAV copy ROGUE.SAV S%s.SAV >NUL\r\n' $i >> "$d/GAME.BAT"
-        for b in port upstream; do
+        for b in $builds; do
           eval "exe=\$$b"
           (cd "$work/$b/$game" &&
-            ROGUE16_KEYS=K$i.TXT ROGUE16_LOG=L$i.TXT ROGUE16_TIME=$time \
+            env ROGUE16_KEYS=K$i.TXT ROGUE16_LOG=L$i.TXT ROGUE16_TIME=$time \
             ROGUE16_PID=$pid ROGUE16_HOME='C:\' ROGUEOPTS=name=Tester TZ=UTC \
-            "$exe" $args < /dev/null > O$i.TXT 2>&1
+            $envs "$exe" $args < /dev/null > O$i.TXT 2> E$i.TXT
             echo $? > R$i.TXT
             for s in 'C:\ROGUE.SAV' 'C:\rogue.save'; do
               if [ -f "$s" ]; then cp "$s" S$i.SAV; fi
@@ -108,7 +121,7 @@ for game in $games; do
       *) echo "$spec: unknown line: $word $rest" >&2; exit 2 ;;
     esac
   done < "$spec"
-  SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout -s KILL 900 \
+  SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout -s KILL 600 \
     "$DOSBOX" -defaultconf -silent -nogui -nomenu \
     -set "dosbox machine=$MACHINE" -set "cpu cputype=8086" \
     -set "cpu cycles=max" ${MEMKB:+-set "dosbox memsize=0" -set "dosbox memsizekb=$MEMKB"} \
@@ -138,7 +151,7 @@ norm() {
 
 same() {
   what=$1 a=$2 b=$3
-  norm "$a" > "$work/a" && norm "$b" > "$work/b"
+  norm "$a" > "$work/a"; norm "$b" > "$work/b"
   if cmp -s "$work/a" "$work/b"; then
     ok
   else
@@ -149,16 +162,32 @@ same() {
 
 for game in $games; do
   d=$work/dos/$game p=$work/port/$game u=$work/upstream/$game
+  up=1
+  [ -f "$p/NOUPSTREAM" ] && up=0
   for k in "$p"/K*.TXT; do
     i=$(basename "$k" .TXT | cut -c2-)
     for f in L O R; do
       same "$game step $i: $f$i, DOS and port" "$d/$f$i.TXT" "$p/$f$i.TXT"
-      same "$game step $i: $f$i, port and upstream" "$p/$f$i.TXT" "$u/$f$i.TXT"
+      [ $up = 1 ] &&
+        same "$game step $i: $f$i, port and upstream" "$p/$f$i.TXT" "$u/$f$i.TXT"
     done
+    if [ $up = 1 ]; then
+      same "$game step $i: standard error, port and upstream" "$p/E$i.TXT" "$u/E$i.TXT"
+    fi
     if [ -f "$p/S$i.SAV" ] || [ -f "$d/S$i.SAV" ]; then
       same "$game step $i: save file, DOS and port" "$d/S$i.SAV" "$p/S$i.SAV"
-      UPSTREAM=1 same "$game step $i: save file, port and upstream" \
+      [ $up = 1 ] && UPSTREAM=1 same "$game step $i: save file, port and upstream" \
         "$p/S$i.SAV" "$u/S$i.SAV"
+    fi
+    if [ -f "$p/X$i.TXT" ]; then
+      read -r want text < "$p/X$i.TXT"
+      got=$(cat "$p/R$i.TXT")
+      if [ "$got" = "$want" ]; then ok
+      else not_ok "$game step $i: status $got, not $want"; fi
+      if [ -n "${text:-}" ]; then
+        if grep -qF "$text" "$p/E$i.TXT"; then ok
+        else not_ok "$game step $i: standard error lacks '$text': $(cat "$p/E$i.TXT")"; fi
+      fi
     fi
     mem=
     [ -f "$d/L$i.TXT" ] && mem=$(tr -d '\r' < "$d/L$i.TXT" | grep '^=== memory ' | sed 's/^=== //')
@@ -169,7 +198,7 @@ for game in $games; do
   done
   same "$game: score file's entries, DOS and port" "$d/ROGUE.SCR.txt" \
     "$p/C:\\ROGUE.SCR.txt"
-  same "$game: score file, port and upstream" "$p/C:\\ROGUE.SCR" "$u/ROGUE.SCR"
+  [ $up = 1 ] && same "$game: score file, port and upstream" "$p/C:\\ROGUE.SCR" "$u/ROGUE.SCR"
 done
 
 echo "compare ($MACHINE): $pass passed, $fail failed"

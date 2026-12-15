@@ -23,7 +23,11 @@ src/dosscr.c, doskey.c     the PC: video memory, INT 10h, INT 16h
   `refresh` (cells that changed since the last refresh, or all of them
   after `clearok`), `getch` and `getnstr`, `unctrl`, and the rest as no-op
   macros (`raw`, `noecho`, `keypad`, ...). It knows nothing of DOS: it
-  calls the six functions of `src/plat.h`.
+  calls the six functions of `src/plat.h`. Its windows' memory comes
+  from `src/alloc.c`, as the game's does, since Rogue uses a new window
+  without checking it (`hw = newwin(...)`). `printw` formats with
+  `vsnprintf` into 512 bytes: a longer result (Rogue's longest is a line
+  of the screen) is cut off and returns `ERR`.
 - **`src/plat.h`**: the platform: an 80 × 25 screen of cells, a cursor,
   and keys. `src/dosscr.c` and `src/doskey.c` are DOS's;
   `tests/host/hostplat.c` is the tests' Linux one; a Win16 front end
@@ -44,12 +48,22 @@ The patches in `patches/` (`docs/PROVENANCE.md`) change Rogue only where
 80 × 25 text mode on MDA, Hercules, CGA, EGA and VGA (`src/dosscr.c`):
 
 - The current mode is kept if it is 80-column, 25-line text: 2 or 3 at
-  B800h, or 7 at B000h. Otherwise rogue16 sets mode 7 when the BIOS
-  equipment word says the display is monochrome, else mode 3, and sets
-  the old mode back at the end. Mode 2 or 3 with a monochrome display in
-  the equipment word is not kept: an MDA or Hercules card has no B800h,
-  and DOSBox-X starts its MDA and Hercules machines that way.
-- An EGA or VGA in 43 or 50 lines gets mode 3, 25 lines.
+  B800h, or 7 at B000h, on whatever page is active. Otherwise rogue16
+  sets mode 7 when the BIOS equipment word says the display is
+  monochrome, else mode 3. Mode 2 or 3 with a monochrome display in the
+  equipment word is not kept: an MDA or Hercules card has no B800h, and
+  DOSBox-X starts its MDA and Hercules machines that way.
+- An EGA or VGA in 43 or 50 lines (or a VGA in 28) gets mode 3, 25 lines.
+- When rogue16 set a mode, it sets back at the end the screen it found:
+  the mode; its number of lines, from the BIOS's own font of the height
+  it had (8 × 8, 8 × 14 or 8 × 16) and, on a VGA, the scan lines that
+  height needs (350 or 400); the active page; and the cursor's shape and
+  place. Not set back: what the screen showed (setting a mode clears it,
+  as upstream's curses leaves its own screen too), a font or palette
+  another program loaded, and a VGA's scan lines for 25-line text other
+  than the BIOS's own. `tests/video.sh` starts Rogue from 43, 50 and 28
+  lines, other pages, 40 columns and graphics modes, and checks the state
+  afterwards.
 - Cells are written straight into video memory, on the active page.
   Normal text is attribute 07h, standout (what Rogue marks, such as the
   monsters or magic a potion of detection shows) is 70h, reverse video:
@@ -103,7 +117,15 @@ pass the path, they are in the current directory.
   `ROGUE FILE` restores from a file by name. The save file is in Rogue
   5.4.4's format as it writes it on a 32-bit little-endian machine: every
   number is 4 bytes, little-endian (`patches/0003-int16.patch`).
-- A restored game deletes its save file, as upstream's does.
+- A save is complete or not there: every write, the flush and the
+  close are checked, and if one fails (a full disk, a write-protected
+  floppy) the partial file is deleted, the reason shown, and the game
+  goes on, to be saved again, elsewhere if need be
+  (`patches/0005-save-errors.patch`; upstream ended the program anyway).
+- A restored game deletes its save file, as upstream's does, but only
+  once it has read the whole game: a save cut short or damaged, or with a
+  number too big for a 16-bit `int`, is reported and left as it is
+  (`patches/0006-restore-checks.patch`).
 - The score file is opened in binary mode, read and written in place.
   It is not locked: DOS runs one program at a time (upstream's
   `LOCKFILE` is for many players on one Unix machine).
@@ -137,7 +159,10 @@ Only where a Unix terminal and DOS differ:
   with the terminal's raw standout codes (`md_raw_standout`); DOS's
   standard output has no such codes, so the line is plain.
 - Out of memory, the game ends with a message (`src/alloc.c`) where
-  upstream would write through a null pointer (`docs/MEMORY.md`).
+  upstream would write through a null pointer (`docs/MEMORY.md`); that
+  includes the curses windows.
+- A save that fails (a full disk) is deleted, and the game goes on; a
+  save that does not restore whole is kept (Files, above).
 
 ## 16-bit int
 

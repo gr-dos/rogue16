@@ -70,6 +70,9 @@ A game, `tests/games/NAME.game`, is lines of:
 | `time T` | the time Rogue reads: its seed |
 | `pid P` | the process id Rogue reads |
 | `play [ARGS] [KEYS.keys]` | run Rogue with ARGS (`-r`, `-s`) and those keys (or none) |
+| `env NAME [VALUE]` | set (or with no value, unset) a variable for the plays after it |
+| `expect STATUS [TEXT]` | the last play's exit status, and text in its standard error (host) |
+| `noupstream` | compare DOS and the port only: the game uses what upstream lacks |
 
 The steps of a game share a directory, so a save or a score carries on.
 Standard input is empty (NUL, `/dev/null`): after the tombstone Rogue
@@ -81,6 +84,12 @@ reads its Enter with `fgets`.
 | `save` | save, restore, play on |
 | `descend` | to level 5 by the stairs (`tests/tools/descend` wrote the keys, from the host build's screens) |
 | `monkey1`–`4` | 3,000 random commands each (`tests/tools/monkey SEED 3000`) |
+| `seeds` | 30 seeds (time and process id), across 16- and 32-bit edges: the dungeon each digs |
+| `bignum` | gold and experience past 32,767 and 65,535 (set by the test builds, `ROGUE16_PURSE` and `ROGUE16_EXP`, `tests/common/setstate.c`): the status line, levels from experience, save and restore, the score list's order |
+| `oom` | each of the 53 allocations of `walk` made to fail in turn (`ROGUE16_FAILALLOC=N`, `src/alloc.c`'s test build): status 1 and "rogue: out of memory" every time |
+
+The host builds' standard error is kept apart (`E1.TXT`, ...) and
+compared between port and upstream.
 
 ### Options
 
@@ -91,6 +100,40 @@ reads its Enter with `fgets`.
 `build/run/compare`, where every log is. `make test` plays every game on
 a CGA, `walk` and `save` on each other adapter, and every game on a
 256 KB PC.
+
+The test builds differ from `ROGUE.EXE` only in their keyboard, time and
+process id, the state `ROGUE16_PURSE` and `ROGUE16_EXP` set, and an
+allocator that fails when `ROGUE16_FAILALLOC` says; none of these is set
+but in the games that use them.
+
+## Saves that go wrong
+
+`tests/badsave.sh ROGUET.EXE ROGUE-PORT` (in `make test`): a good save,
+cut short at 15 lengths, with its version changed, and with numbers
+written into it at the edges of a 16-bit `int` and `unsigned int` and a
+negative or huge string length (each of the save's numbers is enciphered
+alone, with a key that does not depend on the data, so the script can
+write any value). Each damaged one must fail to restore with status 1,
+say why, and be left byte for byte; each good one must restore and be
+deleted. Then a save that fails part way: on DOS, to a floppy image all
+but 12 KB full; on the host, under `ulimit -f`. The game must say so,
+delete the partial file and go on; on DOS it is saved again on C: and
+restored.
+
+## The screen Rogue leaves
+
+`tests/video.sh ROGUET.EXE VIDEO.EXE` (in `make test`): on VGA, EGA,
+CGA, MDA and Hercules machines, `VIDEO.EXE` (`tests/dos/video.c`) sets
+a screen (43, 50 or 28 lines; pages 1 to 3; 40 columns; graphics
+modes), Rogue plays to a quit, and the mode, lines, page and cursor must
+be as before.
+
+## Curses
+
+`tests/unit.sh CURSTEST.EXE CURSTEST` (in `make test`):
+`tests/common/curstest.c` tests `src/curses.c` on its own, on DOS with
+libkitchen16's `vsnprintf` and on the host under AddressSanitizer:
+`printw` up to its 511 characters, and past them cut off with `ERR`.
 
 ## 8086 instructions
 

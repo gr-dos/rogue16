@@ -71,7 +71,7 @@ LIBS        = library $(LIBK16L) library $(LIBC16L)
 
 ROGUE_OBJS  = $(ROGUE_NAMES:%=$(OBJ)/%.obj) $(R16_NAMES:%=$(OBJ)/%.obj)
 PATCHES     = $(sort $(wildcard patches/*.patch))
-R16_HDRS    = src/curses.h src/config.h src/plat.h src/progdir.h
+R16_HDRS    = src/curses.h src/config.h src/plat.h src/progdir.h src/alloc.h
 
 all: build/ROGUE.EXE
 
@@ -123,7 +123,7 @@ $(TOOLS_ENV): $(LIBC16L)
 # libc16's (tests/README.md).
 TEST        := build/test
 TEST_CFLAGS  = $(CFLAGS) -Itests/common -DROGUE16_STACK=$(STACK)
-TEST_NAMES   = feedkey fixtime keyscript
+TEST_NAMES   = feedkey fixtime keyscript setstate alloc
 
 # tests/dos/stuff.c: keys for the release's ROGUE.EXE (make test-dist).
 $(TEST)/STUFF.EXE: $(TEST)/stuff.obj $(LIBK16L) $(TOOLS_ENV)
@@ -131,9 +131,28 @@ $(TEST)/STUFF.EXE: $(TEST)/stuff.obj $(LIBK16L) $(TOOLS_ENV)
 	  format dos name $@ file $(TEST)/stuff.obj $(LIBS)
 TEST_OBJS    = $(TEST_NAMES:%=$(TEST)/%.obj)
 
-$(TEST)/ROGUET.EXE: $(ROGUE_OBJS) $(TEST_OBJS) $(LIBK16L) $(TOOLS_ENV)
+# tests/dos/video.c: sets and reports the screen's state (tests/video.sh).
+$(TEST)/VIDEO.EXE: $(TEST)/video.obj $(LIBK16L) $(TOOLS_ENV)
+	$(WATCOM_ENV) && wlink option quiet, nodefaultlibs \
+	  format dos name $@ file $(TEST)/video.obj $(LIBS)
+
+# tests/common/curstest.c: a unit test of src/curses.c on its own.
+$(TEST)/CURSTEST.EXE: $(TEST)/curstest.obj $(OBJ)/curses.obj $(OBJ)/alloc.obj $(LIBK16L) $(TOOLS_ENV)
+	$(WATCOM_ENV) && wlink option quiet, nodefaultlibs, stack=8192 \
+	  format dos name $@ file $(TEST)/curstest.obj file $(OBJ)/curses.obj \
+	  file $(OBJ)/alloc.obj $(LIBS)
+
+# ROGUET.EXE has the test's alloc.obj, which can fail on purpose
+# (ROGUE16_ALLOC_TEST), in place of ROGUE.EXE's.
+TEST_ROGUE   = $(filter-out $(OBJ)/alloc.obj,$(ROGUE_OBJS))
+
+$(TEST)/ROGUET.EXE: $(TEST_ROGUE) $(TEST_OBJS) $(LIBK16L) $(TOOLS_ENV)
 	$(WATCOM_ENV) && wlink $(LDOPTS), map=$(TEST)/roguet.map \
-	  format dos name $@ $(ROGUE_OBJS:%=file %) $(TEST_OBJS:%=file %) $(LIBS)
+	  format dos name $@ $(TEST_ROGUE:%=file %) $(TEST_OBJS:%=file %) $(LIBS)
+
+$(TEST)/alloc.obj: src/alloc.c $(R16_HDRS) $(LIBK16L) $(TOOLS_ENV)
+	@mkdir -p $(TEST)
+	$(WATCOM_ENV) && $(CC) $(CFLAGS) -DROGUE16_ALLOC_TEST -fo=$@ $<
 
 $(TEST)/%.obj: tests/dos/%.c tests/common/keyscript.h src/plat.h $(LIBK16L) $(TOOLS_ENV)
 	@mkdir -p $(TEST)
@@ -150,10 +169,10 @@ $(TEST)/%.obj: tests/common/%.c tests/common/keyscript.h src/plat.h $(LIBK16L) $
 # vendor/rogue5.4.4 as it is.
 HOST        := build/host
 HOSTCC      ?= gcc
-HOST_CFLAGS  = -m32 -std=gnu17 -O1 -fwrapv -w -DROGUE16_HOST \
+HOST_CFLAGS  = -m32 -std=gnu17 -O1 -fwrapv -w -DROGUE16_HOST -DROGUE16_ALLOC_TEST \
                -Isrc -Itests/common
 HOST_R16    = src/curses.c src/alloc.c src/mdkey.c tests/host/hostplat.c \
-              tests/host/mdhost.c tests/common/keyscript.c
+              tests/host/mdhost.c tests/common/keyscript.c tests/common/setstate.c
 HOST_DEPS   = $(HOST_R16) $(R16_HDRS) tests/common/keyscript.h
 
 $(HOST)/rogue-port: $(ROGUE_NAMES:%=$(SRC)/%.c) $(SRC)/.stamp $(HOST_DEPS)
@@ -183,21 +202,32 @@ $(HOST)/scores: tests/host/scores.c $(SRC)/.stamp
 	@mkdir -p $(HOST)
 	$(HOSTCC) $(HOST_CFLAGS) -o $@ tests/host/scores.c $(SRC)/vers.c
 
-host: $(HOST)/rogue-port $(HOST)/rogue-upstream $(HOST)/scores
+# tests/common/curstest.c, for the host, with its memory checked.
+$(HOST)/curstest: tests/common/curstest.c src/curses.c src/alloc.c $(R16_HDRS)
+	@mkdir -p $(HOST)
+	$(HOSTCC) $(HOST_CFLAGS) -fsanitize=address,undefined -o $@ \
+	  tests/common/curstest.c src/curses.c src/alloc.c
+
+host: $(HOST)/rogue-port $(HOST)/rogue-upstream $(HOST)/scores $(HOST)/curstest
 
 # make test (tests/README.md): rogue16's objects hold only 8086
 # instructions; every game in tests/games plays the same on DOS (an 8086
 # with a CGA) as the host builds, and the same in the patched host build
 # as in upstream's; the shorter games on each other display adapter; and
-# every game on a PC of 256 KB.
+# every game on a PC of 256 KB. Also the unit test of curses
+# (tests/unit.sh), damaged saves and failed saves (tests/badsave.sh), and
+# the screen Rogue leaves (tests/video.sh).
 COMPARE      = sh tests/compare.sh $(TEST)/ROGUET.EXE $(HOST)/rogue-port \
                $(HOST)/rogue-upstream
 
-test: check-8086 $(TEST)/ROGUET.EXE host
+test: check-8086 $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE $(TEST)/CURSTEST.EXE host
+	sh tests/unit.sh $(TEST)/CURSTEST.EXE $(HOST)/curstest
 	$(COMPARE)
 	for m in mda hercules ega vgaonly; do \
 	  MACHINE=$$m $(COMPARE) walk save || exit 1; done
 	MEMKB=256 $(COMPARE)
+	sh tests/badsave.sh $(TEST)/ROGUET.EXE $(HOST)/rogue-port
+	sh tests/video.sh $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE
 
 check-8086: build/ROGUE.EXE
 	$(WATCOM_ENV) && perl scripts/check-8086 $(ROGUE_OBJS) $(OBJ)/$(KEY_NAME).obj

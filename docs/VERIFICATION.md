@@ -34,16 +34,44 @@ save file and the score file.
 | `descend` | down the stairs of each level to level 5 (`tests/tools/descend`), fighting what is in the way; quit with 45 gold, so the score is kept; the score list | 716 | identical, score files' entries too |
 | `save` | play, save (`S`), restore (`-r`), play on, quit, the score list | 25 + 20 | identical, save files byte for byte |
 | `monkey1`–`monkey4` | 3,000 random commands each (`tests/tools/monkey`): movement, fighting, picking up, eating, quaffing, reading, wielding, wearing, rings, throwing, zapping; each ends in death on level 1, the tombstone and the score list | 850 to 1,939 | identical |
+| `seeds` | 30 seeds across 16- and 32-bit edges (0, 32,767 and 32,768, 65,535 and 65,536, 2^31 − 1, ...): the dungeon each digs, a look about, quit | 30 × 7 | identical |
+| `bignum` | gold and experience past 32,767 and 65,535: the status line, a level gained from experience 40,001 (level 13), a save with 70,000 gold and 100,000 experience restored, quits with 32,767, 32,768, 65,535, 65,536, 1,000,000 and 100 gold, the score list in order | 10 plays | identical, save and score files too |
+| `oom` | each of the 53 allocations of `walk` failed in turn (DOS and the port only: upstream does not check) | 54 plays | status 1 and "rogue: out of memory" each time; the screens up to it identical |
 
 That covers the issue's startup, movement, combat, inventory, levels,
-save and restore, high scores and clean exit. 106 comparisons pass.
+save and restore, high scores and clean exit. 677 comparisons pass.
+
+### Saves that go wrong (`tests/badsave.sh`)
+
+A good save cut short at 15 lengths, with its version changed, and with
+numbers at and past the edges of a 16-bit `int` and `unsigned int` and
+bad string lengths written into it: on DOS and on the host, each damaged
+one fails to restore with status 1 and a message and is left byte for
+byte, each good one restores and is deleted. A save to a floppy that
+fills part way says so, leaves no partial file, and the game goes on and
+is saved on C: and restored; on the host, the same under `ulimit -f`.
+145 checks pass.
+
+### The screen left behind (`tests/video.sh`)
+
+Rogue started from 50, 43 and 28 lines, pages 1 to 3, 40 columns and
+graphics modes on `vgaonly`, `ega`, `cga`, `mda` and `hercules`: the
+mode, lines, page and cursor are as before after it quits. 20 cases
+pass (the first version of `src/dosscr.c`, which set back only the mode
+number, fails 14).
+
+### Curses (`tests/unit.sh`)
+
+`printw` up to and past its 511 characters, on DOS with libkitchen16's
+`vsnprintf` and on the host under AddressSanitizer: 9 checks pass on
+each.
 
 ### Display adapters
 
 `walk` and `save` are played again, and compared the same way, on
 DOSBox-X's `mda`, `hercules`, `ega` and `vgaonly` machines (CGA above),
 so the screen is read back from B000h in mode 7 and from B800h in mode 3
-on each. All pass. On `mda` and `hercules` DOSBox-X starts in a mode 3
+on each. All pass (41 comparisons on each). On `mda` and `hercules` DOSBox-X starts in a mode 3
 that has no memory at B800h; rogue16 sets mode 7 (`docs/DESIGN.md`).
 
 ### The release package (`make test-dist`)

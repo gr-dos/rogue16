@@ -11,6 +11,9 @@
 #include <stdio.h>
 #include <stdarg.h>
 
+/* The most characters one printw call writes (src/curses.c). */
+#define PRINTW_MAX 511
+
 typedef unsigned char bool;
 typedef unsigned short chtype;
 

@@ -26,8 +26,7 @@ char *md_scorefile(void);
  * <stdlib.h> first, so that its own declarations are not renamed.
  */
 #include <stdlib.h>
-void *rogue16_malloc(size_t n);
-void *rogue16_calloc(size_t n, size_t size);
+#include "alloc.h"
 #define malloc(n) rogue16_malloc(n)
 #define calloc(n, size) rogue16_calloc(n, size)
 

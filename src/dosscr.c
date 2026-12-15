@@ -5,11 +5,18 @@
  * plat_scr_init keeps the current mode if it is an 80-column, 25-line
  * text mode (2 or 3 at B800h, or 7, monochrome, at B000h), and its
  * active page.  Otherwise it sets mode 7 if the equipment word says the
- * display is monochrome, else mode 3, and plat_scr_end sets the old mode
- * back.  Mode 2 or 3 with a monochrome display in the equipment word is
- * not kept: an MDA or Hercules card has no B800h (DOSBox-X's start that
- * way), so it gets mode 7 too.  Normal cells have attribute 07h and standout ones 70h (reverse
- * video), which every adapter shows, in colour or not.
+ * display is monochrome, else mode 3.  Mode 2 or 3 with a monochrome
+ * display in the equipment word is not kept: an MDA or Hercules card has
+ * no B800h (DOSBox-X's start that way), so it gets mode 7 too.  Normal
+ * cells have attribute 07h and standout ones 70h (reverse video), which
+ * every adapter shows, in colour or not.
+ *
+ * When it sets a mode, plat_scr_end sets back the screen it found: the
+ * mode; its lines (43 or 50 on an EGA or VGA, 28 on a VGA), from the
+ * BIOS's own font of the height it had (8, 14 or 16) and, on a VGA, the
+ * scan lines that height needs (350 or 400); the active page; and the
+ * cursor's shape and place.  What the screen showed is not set back, nor
+ * a font or palette a program loaded (docs/DESIGN.md, "Display").
  *
  * Copyright (C) 2026 Graham Ollis.  MIT license: see LICENSE.
  */
@@ -21,7 +28,16 @@
 
 static unsigned short __far *video;  /* the page's first cell */
 static unsigned char page;           /* the active display page */
-static int oldmode = -1;             /* the mode to restore, or -1 */
+
+/* The screen plat_scr_init found, to set back; mode -1: nothing to. */
+static struct {
+    int mode;
+    int rows;                   /* its text lines */
+    int height;                 /* its character height in scan lines */
+    int page;
+    unsigned shape;             /* the cursor's start and end lines */
+    unsigned place;             /* the cursor's row and column */
+} old = { -1 };
 
 static unsigned char
 bios_byte(unsigned off)
@@ -35,18 +51,71 @@ bios_word(unsigned off)
     return *(unsigned __far *) MK_FP(0x40, off);
 }
 
-/* The number of text lines, from the BIOS of an EGA or later, else 25. */
+/* Whether the adapter has an EGA BIOS or later (else MDA, Hercules, CGA). */
 static int
-rows(void)
+is_ega(void)
 {
     union REGS r;
 
     r.h.ah = 0x12;          /* EGA: alternate select, get information */
     r.h.bl = 0x10;
     int86(0x10, &r, &r);
-    if (r.h.bl == 0x10)     /* no EGA BIOS: MDA, Hercules or CGA */
-        return 25;
-    return bios_byte(0x84) + 1;
+    return r.h.bl != 0x10;
+}
+
+/* Whether it has a VGA BIOS. */
+static int
+is_vga(void)
+{
+    union REGS r;
+
+    r.x.ax = 0x1a00;        /* VGA: get the display combination */
+    int86(0x10, &r, &r);
+    return r.h.al == 0x1a;
+}
+
+/* The number of text lines, from the BIOS of an EGA or later, else 25. */
+static int
+rows(void)
+{
+    return is_ega() ? bios_byte(0x84) + 1 : 25;
+}
+
+/* Set back the screen in old (see the top of the file). */
+static void
+restore(void)
+{
+    union REGS r;
+    int text = old.mode <= 3 || old.mode == 7;
+
+    if (text && old.rows != 25 && is_vga())
+    {
+        r.h.ah = 0x12;      /* the scan lines the next mode set has */
+        r.h.bl = 0x30;
+        r.h.al = (unsigned char) (old.rows * old.height > 350 ? 2 : 1);
+        int86(0x10, &r, &r);
+    }
+    r.h.ah = 0x00;
+    r.h.al = (unsigned char) old.mode;
+    int86(0x10, &r, &r);
+    if (text && old.rows != 25 && is_ega())
+    {
+        r.h.ah = 0x11;      /* load a ROM font, and set the lines from it */
+        r.h.al = (unsigned char) (old.height == 8 ? 0x12
+                                  : old.height == 14 ? 0x11 : 0x14);
+        r.h.bl = 0;
+        int86(0x10, &r, &r);
+    }
+    r.h.ah = 0x05;          /* select the active page */
+    r.h.al = (unsigned char) old.page;
+    int86(0x10, &r, &r);
+    r.h.ah = 0x01;          /* set the cursor's shape */
+    r.x.cx = old.shape;
+    int86(0x10, &r, &r);
+    r.h.ah = 0x02;          /* set the cursor's place */
+    r.h.bh = (unsigned char) old.page;
+    r.x.dx = old.place;
+    int86(0x10, &r, &r);
 }
 
 void
@@ -65,8 +134,18 @@ plat_scr_init(void)
     if (!((mode == 7 || (!mono && (mode == 2 || mode == 3)))
           && cols == 80 && rows() == 25))
     {
-        if (oldmode < 0)
-            oldmode = mode;
+        if (old.mode < 0)
+        {
+            old.mode = mode;
+            old.rows = rows();
+            old.height = is_ega() ? bios_word(0x85) : 8;
+            old.page = page;
+            r.h.ah = 0x03;  /* get the cursor's shape and place */
+            r.h.bh = page;
+            int86(0x10, &r, &r);
+            old.shape = r.x.cx;
+            old.place = r.x.dx;
+        }
         mode = mono ? 7 : 3;
         r.h.ah = 0x00;
         r.h.al = (unsigned char) mode;
@@ -80,14 +159,10 @@ plat_scr_init(void)
 void
 plat_scr_end(void)
 {
-    union REGS r;
-
-    if (oldmode >= 0)
+    if (old.mode >= 0)
     {
-        r.h.ah = 0x00;
-        r.h.al = (unsigned char) oldmode;
-        int86(0x10, &r, &r);
-        oldmode = -1;
+        restore();
+        old.mode = -1;
     }
 }
 

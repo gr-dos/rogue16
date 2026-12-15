@@ -123,6 +123,7 @@ plat_getkey(void)
         findstack();
         fillstack();
         atexit(report);
+        ks_setstate();
     }
     key = ks_next(keys, label, sizeof label);
     if (key < 0)

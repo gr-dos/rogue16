@@ -54,6 +54,7 @@ plat_getkey(void)
     {
         keys = ks_open_keys();
         logf = ks_open_log();
+        ks_setstate();
     }
     key = ks_next(keys, label, sizeof label);
     if (key < 0)

@@ -2,7 +2,12 @@
  * curses.c - rogue16's curses (src/curses.h): windows held in memory and
  * copied to the screen of src/plat.h by wrefresh.  It implements the
  * calls Rogue 5.4.4 makes, as ncurses behaves for them; nothing else.
- * docs/DESIGN.md, "Curses", lists the differences that remain.
+ * docs/DESIGN.md, "Layers", says what it covers.
+ *
+ * Its memory comes from src/alloc.c, which ends the game when there is
+ * none: Rogue uses the windows it makes without checking for a null
+ * pointer (hw = newwin(...)), so newwin and subwin return NULL only for
+ * a size or place that cannot be.
  *
  * curscr holds what is on the screen.  wrefresh copies the window's
  * changed cells to the screen where they differ from curscr; with
@@ -12,6 +17,7 @@
  */
 #include <stdlib.h>
 #include <string.h>
+#include "alloc.h"
 #include "curses.h"
 #include "plat.h"
 
@@ -42,20 +48,10 @@ allocwin(int lines, int cols, int y, int x)
 
     if (lines <= 0 || cols <= 0)
         return NULL;
-    win = (WINDOW *) calloc(1, sizeof(WINDOW));
-    if (win == NULL)
-        return NULL;
-    win->_y = (chtype **) malloc(lines * sizeof(chtype *));
-    win->_firstch = (short *) malloc(lines * sizeof(short));
-    win->_lastch = (short *) malloc(lines * sizeof(short));
-    if (win->_y == NULL || win->_firstch == NULL || win->_lastch == NULL)
-    {
-        free(win->_y);
-        free(win->_firstch);
-        free(win->_lastch);
-        free(win);
-        return NULL;
-    }
+    win = (WINDOW *) rogue16_calloc(1, sizeof(WINDOW));
+    win->_y = (chtype **) rogue16_malloc(lines * sizeof(chtype *));
+    win->_firstch = (short *) rogue16_malloc(lines * sizeof(short));
+    win->_lastch = (short *) rogue16_malloc(lines * sizeof(short));
     win->_maxy = (short) lines;
     win->_maxx = (short) cols;
     win->_begy = (short) y;
@@ -82,15 +78,7 @@ newwin(int lines, int cols, int y, int x)
     win = allocwin(lines, cols, y, x);
     if (win == NULL)
         return NULL;
-    cells = (chtype *) malloc(lines * cols * sizeof(chtype));
-    if (cells == NULL)
-    {
-        free(win->_y);
-        free(win->_firstch);
-        free(win->_lastch);
-        free(win);
-        return NULL;
-    }
+    cells = (chtype *) rogue16_malloc(lines * cols * sizeof(chtype));
     for (n = lines * cols, i = 0; i < n; i++)
         cells[i] = BLANK;
     for (i = 0; i < lines; i++)
@@ -155,11 +143,6 @@ initscr(void)
         COLS = PLAT_COLS;
         stdscr = newwin(LINES, COLS, 0, 0);
         curscr = newwin(LINES, COLS, 0, 0);
-        if (stdscr == NULL || curscr == NULL)
-        {
-            fputs("initscr: out of memory\n", stderr);
-            exit(1);
-        }
         started = TRUE;
     }
     plat_scr_init();
@@ -278,10 +261,19 @@ waddstr(WINDOW *win, const char *s)
 static int
 vwprintw(WINDOW *win, const char *fmt, va_list ap)
 {
-    static char buf[512];
+    /*
+     * Rogue's longest is a line of the screen; the rest of a longer one
+     * is cut off, and ERR says so (ncurses's has no limit).
+     */
+    static char buf[PRINTW_MAX + 1];
+    int n;
 
-    vsprintf(buf, fmt, ap);
-    return waddstr(win, buf);
+    n = vsnprintf(buf, sizeof buf, fmt, ap);
+    if (n < 0)
+        return ERR;
+    if (waddstr(win, buf) == ERR || n > PRINTW_MAX)
+        return ERR;
+    return OK;
 }
 
 int

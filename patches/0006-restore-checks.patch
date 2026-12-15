@@ -1,0 +1,136 @@
+Restore: check the save before it is used and deleted
+
+Upstream deletes a save it could not read (cut short or damaged) and
+starts the game from what it read. The header reads and the whole game
+are checked first; a save that does not read whole is reported and left
+as it is. A number an int or unsigned int cannot hold (16-bit on DOS) is
+a damaged save, not truncated into one; so is a negative string length;
+no more list items are read after an error.
+
+diff --git a/save.c b/save.c
+index e63adeb..08c6fb2 100644
+--- a/save.c
++++ b/save.c
+@@ -210,14 +210,28 @@ restore(char *file, char **envp)
+     syml = is_symlink(file);
+ 
+     fflush(stdout);
+-    encread(buf, (unsigned) strlen(version) + 1, inf);
++    /*
++     * rogue16: a file too short for the header, or a header that does
++     * not parse, is not a saved game; it is left as it is.
++     */
++    if (encread(buf, (unsigned) strlen(version) + 1, inf) != strlen(version) + 1)
++    {
++	fclose(inf);
++	printf("Sorry, %s is not a saved game, or is damaged.\n", file);
++	return FALSE;
++    }
+     if (strcmp(buf, version) != 0)
+     {
++	fclose(inf);
+ 	printf("Sorry, saved game is out of date.\n");
+ 	return FALSE;
+     }
+-    encread(buf,80,inf);
+-    sscanf(buf,"%d x %d\n", &lines, &cols);
++    if (encread(buf,80,inf) != 80 || sscanf(buf,"%d x %d\n", &lines, &cols) != 2)
++    {
++	fclose(inf);
++	printf("Sorry, %s is not a saved game, or is damaged.\n", file);
++	return FALSE;
++    }
+ 
+     initscr();                          /* Start up cursor package */
+     keypad(stdscr, 1);
+@@ -240,7 +254,17 @@ restore(char *file, char **envp)
+     hw = newwin(LINES, COLS, 0, 0);
+     setup();
+ 
+-    rs_restore_file(inf);
++    /*
++     * rogue16: a save that does not read whole (cut short, or damaged)
++     * is not deleted, and the game does not start.
++     */
++    if (rs_restore_file(inf) != 0)
++    {
++	endwin();
++	fclose(inf);
++	printf("Sorry, %s is damaged: the game cannot be restored.\n", file);
++	return FALSE;
++    }
+     /*
+      * we do not close the file so that we will have a hold of the
+      * inode for as long as possible
+diff --git a/state.c b/state.c
+index ed95efa..ab4b7f9 100644
+--- a/state.c
++++ b/state.c
+@@ -30,6 +30,7 @@
+ */
+ 
+ #include <stdlib.h>
++#include <limits.h>
+ #include <string.h>
+ #include <curses.h>
+ #include "rogue.h"
+@@ -158,7 +159,11 @@ rs_read_int(FILE *inf, int *i)
+ 
+     rs_read_long(inf, &input);
+ 
+-    *i = (int) input;
++    /* rogue16: a value an int cannot hold is not truncated into one */
++    if (input < INT_MIN || input > INT_MAX)
++        format_error = TRUE;
++    else
++        *i = (int) input;
+ 
+     return(READSTAT);
+ }
+@@ -497,7 +502,14 @@ rs_read_uint(FILE *inf, unsigned int *i)
+ 
+     rs_read_long(inf, &input);
+ 
+-    *i = (unsigned int) input;
++    /*
++     * rogue16: the four bytes are an unsigned 32-bit value; one an
++     * unsigned int cannot hold is not truncated into one
++     */
++    if (((unsigned long) input & 0xffffffffUL) > UINT_MAX)
++        format_error = TRUE;
++    else
++        *i = (unsigned int) ((unsigned long) input & 0xffffffffUL);
+ 
+     return(READSTAT);
+ }
+@@ -578,7 +590,9 @@ rs_read_new_string(FILE *inf, char **s)
+ 
+     rs_read_int(inf, &len);
+ 
+-    if (len == 0)
++    if (len < 0)                /* rogue16: not a length */
++        format_error = TRUE;
++    if (len <= 0 || READSTAT)
+         buf = NULL;
+     else
+     { 
+@@ -1441,6 +1455,9 @@ rs_read_object_list(FILE *inf, THING **list)
+ 
+     for (i = 0; i < cnt; i++) 
+     {
++        if (READSTAT)           /* rogue16: no more items after an error */
++            break;
++
+         l = new_item(sizeof(THING));
+ 
+         memset(l,0,sizeof(THING));
+@@ -1772,6 +1789,9 @@ rs_read_thing_list(FILE *inf, THING **list)
+ 
+     for (i = 0; i < cnt; i++) 
+     {
++        if (READSTAT)           /* rogue16: no more items after an error */
++            break;
++
+         l = new_item();
+ 
+         l->l_prev = previous;

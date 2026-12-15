@@ -29,4 +29,7 @@ void ks_dump(FILE *log, long n, const char *label, const unsigned short *cells,
 FILE *ks_open_keys(void);
 FILE *ks_open_log(void);
 
+/* tests/common/setstate.c: the game state the test sets, at the first key. */
+void ks_setstate(void);
+
 #endif
