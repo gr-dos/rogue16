@@ -1,0 +1,7 @@
+# Save, restore (rogue -r), carry on, quit, and the score list. The save
+# file is compared too: it is the same bytes from every build.
+time 1782911111
+pid 4242
+play save1.keys
+play -r save2.keys
+play -s

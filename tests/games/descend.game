@@ -1,0 +1,6 @@
+# Down the stairs to level 5 (tests/tools/descend), then quit and the
+# score list.
+time 1782940000
+pid 100
+play descend.keys
+play -s

@@ -1,0 +1,5 @@
+# The first commands a player tries, then quit, then the score list.
+time 1782940000
+pid 100
+play walk.keys
+play -s

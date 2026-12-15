@@ -1,0 +1,46 @@
+#!/bin/sh
+# scripts/measure - ROGUE.EXE's size and memory (make measure;
+# docs/MEMORY.md):
+#
+#   - from build/rogue.map: the code, DGROUP (static data, BSS and the
+#     stack) and the memory the program takes when loaded;
+#   - from tests/compare.sh, every game played by ROGUET.EXE (ROGUE.EXE's
+#     objects, but for the keyboard) under DOSBox-X: the most memory the
+#     program's DOS block held, which grows with the heap, and the most
+#     stack used;
+#   - the least memory a machine can have for every game to pass, found
+#     by playing them all on PCs of MEMKB_LIST KB (default 256 240 224 208).
+#
+#   scripts/measure ROGUE.EXE MAP ROGUET.EXE ROGUE-PORT ROGUE-UPSTREAM
+set -u
+exe=$1 map=$2 roguet=$3 port=$4 upstream=$5
+top=$(cd "$(dirname "$0")/.." && pwd)
+
+hex() { printf '%d' "0x$1"; }
+code=0
+for s in $(awk '$2 == "CODE" && $3 == "AUTO" { print $5 }' "$map"); do
+  code=$((code + $(hex "$s")))
+done
+dgroup=$(awk '$1 == "DGROUP" { print $3 }' "$map")
+memory=$(sed -n 's/^Memory size: *\([0-9a-f]*\).*/\1/p' "$map")
+echo "ROGUE.EXE: $(wc -c < "$exe") bytes"
+echo "  code:           $code bytes"
+echo "  DGROUP:         $(hex "$dgroup") bytes (data, BSS and the stack)"
+echo "  loaded:         $(hex "$memory") bytes, less the 256-byte PSP"
+
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+WORK=$top/build/run/measure sh "$top/tests/compare.sh" "$roguet" "$port" "$upstream" > "$out" 2>&1 ||
+  { cat "$out"; echo "measure: the games failed" >&2; exit 1; }
+grep ' memory ' "$out" | sed 's/^/  /'
+awk '/ memory / { m = $5 > m ? $5 : m; s = $8 > s ? $8 : s }
+  END { printf "most memory: %d bytes; most stack: %d bytes\n", m, s }' "$out"
+
+for kb in ${MEMKB_LIST:-256 240 224 208}; do
+  if MEMKB=$kb WORK=$top/build/run/measure sh "$top/tests/compare.sh" \
+       "$roguet" "$port" "$upstream" > "$out" 2>&1; then
+    echo "a PC of $kb KB: every game passes"
+  else
+    echo "a PC of $kb KB: $(grep -c '^FAIL' "$out") comparisons fail"
+  fi
+done

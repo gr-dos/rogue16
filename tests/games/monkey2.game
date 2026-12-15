@@ -1,0 +1,5 @@
+# 3,000 random commands (tests/tools/monkey 2 3000), then the scores.
+time 1700000000
+pid 2
+play monkey2.keys
+play -s

@@ -1,0 +1,570 @@
+16-bit int: long for gold, scores, experience, the dungeon number and the seed; the save file's numbers byte by byte
+
+diff --git a/command.c b/command.c
+index 186572b..7940d17 100644
+--- a/command.c
++++ b/command.c
+@@ -330,7 +330,7 @@ over:
+ 			{
+ 			    noscore = TRUE;
+ 			    turn_see(FALSE);
+-			    msg("you are suddenly as smart as Ken Arnold in dungeon #%d", dnum);
++			    msg("you are suddenly as smart as Ken Arnold in dungeon #%ld", dnum);
+ 			}
+ 			else
+ 			    msg("sorry");
+diff --git a/extern.c b/extern.c
+index d3dad7c..f9c9cc7 100644
+--- a/extern.c
++++ b/extern.c
+@@ -110,16 +110,16 @@ int a_class[MAXARMORS] = {		/* Armor class for each armor type */
+ int count = 0;				/* Number of times to repeat command */
+ FILE *scoreboard = NULL;	/* File descriptor for score file */
+ int food_left;				/* Amount of food in hero's stomach */
+-int lastscore = -1;			/* Score before this turn */
++long lastscore = -1;			/* Score before this turn */
+ int no_command = 0;			/* Number of turns asleep */
+ int no_move = 0;			/* Number of turns held in place */
+-int purse = 0;				/* How much gold he has */
++long purse = 0;				/* How much gold he has */
+ int quiet = 0;				/* Number of quiet turns */
+ int vf_hit = 0;				/* Number of time flytrap has hit */
+ 
+-int dnum;				/* Dungeon number */
+-int seed;				/* Random number seed */
+-int e_levels[] = {
++long dnum;				/* Dungeon number */
++long seed;				/* Random number seed */
++long e_levels[] = {
+         10L,
+ 	20L,
+ 	40L,
+diff --git a/fight.c b/fight.c
+index d1228ea..5ea9aa6 100644
+--- a/fight.c
++++ b/fight.c
+@@ -275,7 +275,7 @@ attack(THING *mp)
+ 		    /*
+ 		     * Leperachaun steals some gold
+ 		     */
+-		    register int lastpurse;
++		    register long lastpurse;
+ 
+ 		    lastpurse = purse;
+ 		    purse -= GOLDCALC;
+diff --git a/io.c b/io.c
+index 208b69f..bf801d4 100644
+--- a/io.c
++++ b/io.c
+@@ -174,11 +174,11 @@ status()
+     static int hpwidth = 0;
+     static int s_hungry = 0;
+     static int s_lvl = 0;
+-    static int s_pur = -1;
++    static long s_pur = -1;
+     static int s_hp = 0;
+     static int s_arm = 0;
+     static str_t s_str = 0;
+-    static int s_exp = 0;
++    static long s_exp = 0;
+     static char *state_name[] =
+     {
+ 	"", "Hungry", "Weak", "Faint"
+@@ -220,7 +220,7 @@ status()
+     if (stat_msg)
+     {
+ 	move(0, 0);
+-        msg("Level: %d  Gold: %-5d  Hp: %*d(%*d)  Str: %2d(%d)  Arm: %-2d  Exp: %d/%ld  %s",
++        msg("Level: %d  Gold: %-5ld  Hp: %*d(%*d)  Str: %2d(%d)  Arm: %-2d  Exp: %d/%ld  %s",
+ 	    level, purse, hpwidth, pstats.s_hpt, hpwidth, max_hp, pstats.s_str,
+ 	    max_stats.s_str, 10 - s_arm, pstats.s_lvl, pstats.s_exp,
+ 	    state_name[hungry_state]);
+@@ -229,7 +229,7 @@ status()
+     {
+ 	move(STATLINE, 0);
+                 
+-        printw("Level: %d  Gold: %-5d  Hp: %*d(%*d)  Str: %2d(%d)  Arm: %-2d  Exp: %d/%d  %s",
++        printw("Level: %d  Gold: %-5ld  Hp: %*d(%*d)  Str: %2d(%d)  Arm: %-2d  Exp: %d/%ld  %s",
+ 	    level, purse, hpwidth, pstats.s_hpt, hpwidth, max_hp, pstats.s_str,
+ 	    max_stats.s_str, 10 - s_arm, pstats.s_lvl, pstats.s_exp,
+ 	    state_name[hungry_state]);
+diff --git a/main.c b/main.c
+index 8c9b580..44a426d 100644
+--- a/main.c
++++ b/main.c
+@@ -23,7 +23,7 @@ int
+ main(int argc, char **argv)
+ {
+     char *env;
+-    int lowtime;
++    long lowtime;
+ 
+     md_init();
+ 
+@@ -55,7 +55,7 @@ main(int argc, char **argv)
+ 	parse_opts(env);
+     if (env == NULL || whoami[0] == '\0')
+         strucpy(whoami, md_getusername(), (int) strlen(md_getusername()));
+-    lowtime = (int) time(NULL);
++    lowtime = (long) time(NULL);
+ #ifdef MASTER
+     if (wizard && getenv("SEED") != NULL)
+ 	dnum = atoi(getenv("SEED"));
+@@ -106,7 +106,7 @@ main(int argc, char **argv)
+ 	    my_exit(1);
+ #ifdef MASTER
+     if (wizard)
+-	printf("Hello %s, welcome to dungeon #%d", whoami, dnum);
++	printf("Hello %s, welcome to dungeon #%ld", whoami, dnum);
+     else
+ #endif
+ 	printf("Hello %s, just a moment while I dig the dungeon...", whoami);
+@@ -185,7 +185,7 @@ fatal(char *s)
+ int
+ rnd(int range)
+ {
+-    return range == 0 ? 0 : abs((int) RN) % range;
++    return range == 0 ? 0 : (int) (RN % range);
+ }
+ 
+ /*
+@@ -304,7 +304,7 @@ quit(int sig)
+     {
+ 	signal(SIGINT, leave);
+ 	clear();
+-	mvprintw(LINES - 2, 0, "You quit with %d gold pieces", purse);
++	mvprintw(LINES - 2, 0, "You quit with %ld gold pieces", purse);
+ 	move(LINES - 1, 0);
+ 	refresh();
+ 	score(purse, 1, 0);
+diff --git a/rip.c b/rip.c
+index c367e18..117db78 100644
+--- a/rip.c
++++ b/rip.c
+@@ -46,7 +46,7 @@ static char *rip[] = {
+ /* VARARGS2 */
+ 
+ void
+-score(int amount, int flags, char monst)
++score(long amount, int flags, char monst)
+ {
+     SCORE *scp;
+     int i;
+@@ -166,7 +166,7 @@ score(int amount, int flags, char monst)
+ 	if (scp->sc_score) {
+ 	    if (sc2 == scp)
+             md_raw_standout();
+-	    printf("%2d %5d %s: %s on level %d", (int) (scp - top_ten + 1),
++	    printf("%2d %5ld %s: %s on level %d", (int) (scp - top_ten + 1),
+ 		scp->sc_score, scp->sc_name, reason[scp->sc_flags],
+ 		scp->sc_level);
+ 	    if (scp->sc_flags == 0 || scp->sc_flags == 3)
+@@ -242,7 +242,7 @@ death(char monst)
+ 	killer = killname(monst, FALSE);
+ 	if (monst != 's' && monst != 'h')
+ 	    printw("a%s ", vowelstr(killer));
+-	printw("%s with %d gold", killer, purse);
++	printw("%s with %ld gold", killer, purse);
+     }
+     else
+     {
+@@ -258,7 +258,7 @@ death(char monst)
+ 	else
+ 	    mvaddstr(16, 33, vowelstr(killer));
+ 	mvaddstr(14, center(whoami), whoami);
+-	sprintf(prbuf, "%d Au", purse);
++	sprintf(prbuf, "%ld Au", purse);
+ 	move(15, center(prbuf));
+ 	addstr(prbuf);
+ 	sprintf(prbuf, "%4d", 1900+lt->tm_year);
+@@ -293,8 +293,8 @@ total_winner()
+ {
+     THING *obj;
+     struct obj_info *op;
+-    int worth = 0;
+-    int oldpurse;
++    long worth = 0;
++    long oldpurse;
+ 
+     clear();
+     standout();
+@@ -375,10 +375,10 @@ total_winner()
+ 	}
+ 	if (worth < 0)
+ 	    worth = 0;
+-	printw("%c) %5d  %s\n", obj->o_packch, worth, inv_name(obj, FALSE));
++	printw("%c) %5ld  %s\n", obj->o_packch, worth, inv_name(obj, FALSE));
+ 	purse += worth;
+     }
+-    printw("   %5d  Gold Pieces          ", oldpurse);
++    printw("   %5ld  Gold Pieces          ", oldpurse);
+     refresh();
+     score(purse, 2, ' ');
+     my_exit(0);
+diff --git a/rogue.h b/rogue.h
+index 099adaa..96c5663 100644
+--- a/rogue.h
++++ b/rogue.h
+@@ -359,7 +359,7 @@ struct room {
+  */
+ struct stats {
+     str_t s_str;			/* Strength */
+-    int s_exp;				/* Experience */
++    long s_exp;				/* Experience */
+     int s_lvl;				/* level of mastery */
+     int s_arm;				/* Armor class */
+     int s_hpt;			/* Hit points */
+@@ -473,13 +473,15 @@ extern char	dir_ch, file_name[], home[], huh[], *inv_t_name[],
+ 		*s_names[], take, *tr_name[], *ws_made[], *ws_type[];
+ 
+ extern int	a_class[], count, food_left, hungry_state, inpack,
+-		inv_type, lastscore, level, max_hit, max_level, mpos,
+-		n_objs, no_command, no_food, no_move, noscore, ntraps, purse,
++		inv_type, level, max_hit, max_level, mpos,
++		n_objs, no_command, no_food, no_move, noscore, ntraps,
+ 		quiet, vf_hit;
+ 
++extern long	lastscore, purse;
++
+ extern unsigned int	numscores;
+ 
+-extern int	dnum, e_levels[], seed;
++extern long	dnum, e_levels[], seed;
+ 
+ extern WINDOW	*hw;
+ 
+@@ -640,7 +642,7 @@ int	save(int which);
+ void	save_file(FILE *savef);
+ void	save_game();
+ int	save_throw(int which, THING *tp);
+-void	score(int amount, int flags, char monst);
++void	score(long amount, int flags, char monst);
+ void	search();
+ void	set_know(THING *obj, struct obj_info *info);
+ void	set_oldch(THING *tp, coord *cp);
+diff --git a/save.c b/save.c
+index 70d3243..4a29f24 100644
+--- a/save.c
++++ b/save.c
+@@ -351,7 +351,7 @@ rd_score(SCORE *top_ten)
+     {
+         encread(top_ten[i].sc_name, MAXSTR, scoreboard);
+         encread(scoreline, 100, scoreboard);
+-        sscanf(scoreline, " %u %d %u %hu %d %x \n",
++        sscanf(scoreline, " %u %ld %u %hu %d %x \n",
+             &top_ten[i].sc_uid, &top_ten[i].sc_score,
+             &top_ten[i].sc_flags, &top_ten[i].sc_monster,
+             &top_ten[i].sc_level, &top_ten[i].sc_time);
+@@ -378,7 +378,7 @@ wr_score(SCORE *top_ten)
+     {
+           memset(scoreline,0,100);
+           encwrite(top_ten[i].sc_name, MAXSTR, scoreboard);
+-          sprintf(scoreline, " %u %d %u %hu %d %x \n",
++          sprintf(scoreline, " %u %ld %u %hu %d %x \n",
+               top_ten[i].sc_uid, top_ten[i].sc_score,
+               top_ten[i].sc_flags, top_ten[i].sc_monster,
+               top_ten[i].sc_level, top_ten[i].sc_time);
+diff --git a/score.h b/score.h
+index fb51bf8..c51871d 100644
+--- a/score.h
++++ b/score.h
+@@ -12,7 +12,7 @@
+ 
+ struct sc_ent {
+     unsigned int sc_uid;
+-    int sc_score;
++    long sc_score;
+     unsigned int sc_flags;
+     unsigned short sc_monster;
+     char sc_name[MAXSTR];
+diff --git a/state.c b/state.c
+index 314ddc1..5029a2f 100644
+--- a/state.c
++++ b/state.c
+@@ -96,51 +96,69 @@ rs_read(FILE *inf, void *ptr, size_t size)
+     return(READSTAT);
+ }
+ 
++/*
++ * rogue16: the save file's numbers are four bytes, least significant
++ * first, as upstream writes an int on a little-endian machine with a
++ * 32-bit int.  They are made byte by byte, so that the file is the same
++ * with the 16-bit int of DOS, where an int has only two bytes to copy.
++ */
+ int
+-rs_write_int(FILE *savef, int c)
++rs_write_long(FILE *savef, long c)
+ {
+     unsigned char bytes[4];
+-    unsigned char *buf = (unsigned char *) &c;
++    unsigned long u = (unsigned long) c;
+ 
+     if (write_error)
+         return(WRITESTAT);
+ 
+-    if (big_endian)
+-    {
+-        bytes[3] = buf[0];
+-        bytes[2] = buf[1];
+-        bytes[1] = buf[2];
+-        bytes[0] = buf[3];
+-        buf = bytes;
+-    }
+-    
+-    rs_write(savef, buf, 4);
++    bytes[0] = (unsigned char) (u & 0xff);
++    bytes[1] = (unsigned char) ((u >> 8) & 0xff);
++    bytes[2] = (unsigned char) ((u >> 16) & 0xff);
++    bytes[3] = (unsigned char) ((u >> 24) & 0xff);
++
++    rs_write(savef, bytes, 4);
+ 
+     return(WRITESTAT);
+ }
+ 
++int
++rs_read_long(FILE *inf, long *i)
++{
++    unsigned char bytes[4] = {0, 0, 0, 0};
++    unsigned long u;
++
++    if (read_error || format_error)
++        return(READSTAT);
++
++    rs_read(inf, bytes, 4);
++
++    u = (unsigned long) bytes[0] | ((unsigned long) bytes[1] << 8)
++        | ((unsigned long) bytes[2] << 16) | ((unsigned long) bytes[3] << 24);
++    if (u & 0x80000000UL)
++        *i = -(long) (~u & 0xffffffffUL) - 1;
++    else
++        *i = (long) u;
++
++    return(READSTAT);
++}
++
++int
++rs_write_int(FILE *savef, int c)
++{
++    return rs_write_long(savef, (long) c);
++}
++
+ int
+ rs_read_int(FILE *inf, int *i)
+ {
+-    unsigned char bytes[4];
+-    int input = 0;
+-    unsigned char *buf = (unsigned char *)&input;
+-    
++    long input = 0;
++
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+-    rs_read(inf, &input, 4);
++    rs_read_long(inf, &input);
+ 
+-    if (big_endian)
+-    {
+-        bytes[3] = buf[0];
+-        bytes[2] = buf[1];
+-        bytes[1] = buf[2];
+-        bytes[0] = buf[3];
+-        buf = bytes;
+-    }
+-    
+-    *i = *((int *) buf);
++    *i = (int) input;
+ 
+     return(READSTAT);
+ }
+@@ -214,6 +232,43 @@ rs_write_ints(FILE *savef, int *c, int count)
+     return(WRITESTAT);
+ }
+ 
++int
++rs_write_longs(FILE *savef, long *c, int count)
++{
++    int n = 0;
++
++    if (write_error)
++        return(WRITESTAT);
++
++    rs_write_int(savef, count);
++
++    for(n = 0; n < count; n++)
++        if( rs_write_long(savef,c[n]) != 0)
++            break;
++
++    return(WRITESTAT);
++}
++
++int
++rs_read_longs(FILE *inf, long *i, int count)
++{
++    int n, value;
++
++    if (read_error || format_error)
++        return(READSTAT);
++
++    rs_read_int(inf,&value);
++
++    if (value != count)
++        format_error = TRUE;
++
++    for(n = 0; n < count; n++)
++        if (rs_read_long(inf, &i[n]) != 0)
++            break;
++
++    return(READSTAT);
++}
++
+ int
+ rs_read_ints(FILE *inf, int *i, int count)
+ {
+@@ -429,73 +484,46 @@ rs_read_ushort(FILE *inf, unsigned short *i)
+ int
+ rs_write_uint(FILE *savef, unsigned int c)
+ {
+-    unsigned char bytes[4];
+-    unsigned char *buf = (unsigned char *) &c;
+-
+-    if (write_error)
+-        return(WRITESTAT);
+-
+-    if (big_endian)
+-    {
+-        bytes[3] = buf[0];
+-        bytes[2] = buf[1];
+-        bytes[1] = buf[2];
+-        bytes[0] = buf[3];
+-        buf = bytes;
+-    }
+-    
+-    rs_write(savef, buf, 4);
+-
+-    return(WRITESTAT);
++    return rs_write_long(savef, (long) c);
+ }
+ 
+ int
+ rs_read_uint(FILE *inf, unsigned int *i)
+ {
+-    unsigned char bytes[4];
+-    int  input;
+-    unsigned char *buf = (unsigned char *)&input;
+-    
++    long input = 0;
++
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+-    rs_read(inf, &input, 4);
++    rs_read_long(inf, &input);
+ 
+-    if (big_endian)
+-    {
+-        bytes[3] = buf[0];
+-        bytes[2] = buf[1];
+-        bytes[1] = buf[2];
+-        bytes[0] = buf[3];
+-        buf = bytes;
+-    }
+-    
+-    *i = *((unsigned int *) buf);
++    *i = (unsigned int) input;
+ 
+     return(READSTAT);
+ }
+ 
++/* rogue16: the markers (RSID_) are 32-bit, longer than a 16-bit int. */
+ int
+-rs_write_marker(FILE *savef, int id)
++rs_write_marker(FILE *savef, long id)
+ {
+     if (write_error)
+         return(WRITESTAT);
+ 
+-    rs_write_int(savef, id);
++    rs_write_long(savef, id);
+ 
+     return(WRITESTAT);
+ }
+ 
+ int 
+-rs_read_marker(FILE *inf, int id)
++rs_read_marker(FILE *inf, long id)
+ {
+-    int nid;
++    long nid;
+ 
+     if (read_error || format_error)
+         return(READSTAT);
+ 
+-    if (rs_read_int(inf, &nid) == 0)
+-        if (id != nid)
++    if (rs_read_long(inf, &nid) == 0)
++        if (((unsigned long) id & 0xffffffffUL) != ((unsigned long) nid & 0xffffffffUL))
+             format_error = 1;
+     
+     return(READSTAT);
+@@ -814,7 +842,7 @@ rs_write_stats(FILE *savef, struct stats *s)
+ 
+     rs_write_marker(savef, RSID_STATS);
+     rs_write_str_t(savef, s->s_str);
+-    rs_write_int(savef, s->s_exp);
++    rs_write_long(savef, s->s_exp);
+     rs_write_int(savef, s->s_lvl);
+     rs_write_int(savef, s->s_arm);
+     rs_write_int(savef, s->s_hpt);
+@@ -832,7 +860,7 @@ rs_read_stats(FILE *inf, struct stats *s)
+ 
+     rs_read_marker(inf, RSID_STATS);
+     rs_read_str_t(inf,&s->s_str);
+-    rs_read_int(inf,&s->s_exp);
++    rs_read_long(inf,&s->s_exp);
+     rs_read_int(inf,&s->s_lvl);
+     rs_read_int(inf,&s->s_arm);
+     rs_read_int(inf,&s->s_hpt);
+@@ -1950,15 +1978,15 @@ rs_save_file(FILE *savef)
+     rs_write_ints(savef,a_class,MAXARMORS);
+     rs_write_int(savef, count);
+     rs_write_int(savef, food_left);
+-    rs_write_int(savef, lastscore);
++    rs_write_long(savef, lastscore);
+     rs_write_int(savef, no_command);
+     rs_write_int(savef, no_move);
+-    rs_write_int(savef, purse);
++    rs_write_long(savef, purse);
+     rs_write_int(savef, quiet);
+     rs_write_int(savef, vf_hit);
+-    rs_write_int(savef, dnum);
+-    rs_write_int(savef, seed);
+-    rs_write_ints(savef, e_levels, 21);
++    rs_write_long(savef, dnum);
++    rs_write_long(savef, seed);
++    rs_write_longs(savef, e_levels, 21);
+     rs_write_coord(savef, delta);
+     rs_write_coord(savef, oldpos);
+     rs_write_coord(savef, stairs);
+@@ -2080,15 +2108,15 @@ rs_restore_file(FILE *inf)
+     rs_read_ints(inf,a_class,MAXARMORS);
+     rs_read_int(inf, &count);
+     rs_read_int(inf, &food_left);
+-    rs_read_int(inf, &lastscore);
++    rs_read_long(inf, &lastscore);
+     rs_read_int(inf, &no_command);
+     rs_read_int(inf, &no_move);
+-    rs_read_int(inf, &purse);
++    rs_read_long(inf, &purse);
+     rs_read_int(inf, &quiet);
+     rs_read_int(inf, &vf_hit);
+-    rs_read_int(inf, &dnum);
+-    rs_read_int(inf, &seed);
+-    rs_read_ints(inf,e_levels,21);
++    rs_read_long(inf, &dnum);
++    rs_read_long(inf, &seed);
++    rs_read_longs(inf,e_levels,21);
+     rs_read_coord(inf, &delta);
+     rs_read_coord(inf, &oldpos);
+     rs_read_coord(inf, &stairs);

@@ -1,0 +1,101 @@
+DOS files: 8.3 save file name, binary save and score files, no environ
+
+diff --git a/mach_dep.c b/mach_dep.c
+index a15f113..ad368f8 100644
+--- a/mach_dep.c
++++ b/mach_dep.c
+@@ -111,11 +111,11 @@ open_score()
+         return; 
+     } 
+ 
+-    scoreboard = fopen(scorefile, "r+");
++    scoreboard = fopen(scorefile, "r+b");
+ 
+     if ((scoreboard == NULL) && (errno == ENOENT))
+     {
+-    	scoreboard = fopen(scorefile, "w+");
++    	scoreboard = fopen(scorefile, "w+b");
+         md_chmod(scorefile,0664);
+     }
+ 
+diff --git a/main.c b/main.c
+index 5e59efd..1751dfb 100644
+--- a/main.c
++++ b/main.c
+@@ -20,7 +20,7 @@
+  *	The main program, of course
+  */
+ int
+-main(int argc, char **argv, char **envp)
++main(int argc, char **argv)
+ {
+     char *env;
+     int lowtime;
+@@ -49,7 +49,7 @@ main(int argc, char **argv, char **envp)
+     strncpy(home, md_gethomedir(), MAXSTR);
+ 
+     strcpy(file_name, home);
+-    strcat(file_name, "rogue.save");
++    strcat(file_name, "ROGUE.SAV");
+ 
+     if ((env = getenv("ROGUEOPTS")) != NULL)
+ 	parse_opts(env);
+@@ -102,7 +102,7 @@ main(int argc, char **argv, char **envp)
+ 
+     init_check();			/* check for legal startup */
+     if (argc == 2)
+-	if (!restore(argv[1], envp))	/* Note: restore will never return */
++	if (!restore(argv[1], NULL))	/* Note: restore will never return */
+ 	    my_exit(1);
+ #ifdef MASTER
+     if (wizard)
+diff --git a/save.c b/save.c
+index 76735b4..70d3243 100644
+--- a/save.c
++++ b/save.c
+@@ -104,7 +104,7 @@ gotfile:
+ 	    md_unlink(file_name);
+ 	}
+ 	strcpy(file_name, buf);
+-	if ((savef = fopen(file_name, "w")) == NULL)
++	if ((savef = fopen(file_name, "wb")) == NULL)
+ 	    msg(strerror(errno));
+     } while (savef == NULL);
+ 
+@@ -125,8 +125,8 @@ auto_save(int sig)
+     NOOP(sig);
+ 
+     md_ignoreallsignals();
+-    if (file_name[0] != '\0' && ((savef = fopen(file_name, "w")) != NULL ||
+-	(md_unlink_open_file(file_name, savef) >= 0 && (savef = fopen(file_name, "w")) != NULL)))
++    if (file_name[0] != '\0' && ((savef = fopen(file_name, "wb")) != NULL ||
++	(md_unlink_open_file(file_name, savef) >= 0 && (savef = fopen(file_name, "wb")) != NULL)))
+ 	    save_file(savef);
+     exit(0);
+ }
+@@ -164,7 +164,6 @@ restore(char *file, char **envp)
+ {
+     FILE *inf;
+     int syml;
+-    extern char **environ;
+     auto char buf[MAXSTR];
+     auto STAT sbuf2;
+     int lines, cols;
+@@ -174,7 +173,7 @@ restore(char *file, char **envp)
+ 
+ 	md_tstphold();
+ 
+-	if ((inf = fopen(file,"r")) == NULL)
++	if ((inf = fopen(file,"rb")) == NULL)
+     {
+ 	perror(file);
+ 	return FALSE;
+@@ -256,7 +255,7 @@ restore(char *file, char **envp)
+ 
+ 	md_tstpresume();
+ 
+-    environ = envp;
++    NOOP(envp);
+     strcpy(file_name, file);
+     clearok(curscr, TRUE);
+     srand(md_getpid());

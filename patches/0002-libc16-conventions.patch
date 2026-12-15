@@ -1,0 +1,49 @@
+libc16's calling conventions: signal handlers (ROGUE16_SIGFN), no local K&R declaration of localtime
+
+diff --git a/extern.h b/extern.h
+index 7605e97..3b28da4 100644
+--- a/extern.h
++++ b/extern.h
+@@ -134,7 +134,7 @@ void    endit(int sig);
+ void	fatal();
+ void	getltchars();
+ void	land();
+-void    leave(int);
++void    ROGUE16_SIGFN leave(int);
+ void	my_exit();
+ void	nohaste();
+ void	playit();
+diff --git a/main.c b/main.c
+index 1751dfb..8c9b580 100644
+--- a/main.c
++++ b/main.c
+@@ -328,7 +328,7 @@ quit(int sig)
+  *	Leave quickly, but curteously
+  */
+ 
+-void
++void ROGUE16_SIGFN
+ leave(int sig)
+ {
+     static char buf[BUFSIZ];
+diff --git a/rip.c b/rip.c
+index 01a67a2..c367e18 100644
+--- a/rip.c
++++ b/rip.c
+@@ -55,7 +55,7 @@ score(int amount, int flags, char monst)
+ # ifdef MASTER
+     int prflags = 0;
+ # endif
+-    void (*fp)(int);
++    void (ROGUE16_SIGFN *fp)(int);
+     unsigned int uid;
+     static char *reason[] = {
+ 	"killed",
+@@ -230,7 +230,6 @@ death(char monst)
+     char **dp, *killer;
+     struct tm *lt;
+     static time_t date;
+-    struct tm *localtime();
+ 
+     signal(SIGINT, SIG_IGN);
+     purse -= purse / 10;
