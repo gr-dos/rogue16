@@ -105,8 +105,13 @@ for game in $games; do
               builds=port
               : > "$work/port/$game/NOUPSTREAM"
             fi ;;
+      like) # like GAME: each play's save file, output and exit status are
+            # GAME's, its screens too where both were in unix, and so is
+            # the score file: a game the same but for its presentations
+            echo "$rest" > "$work/dos/$game/LIKE" ;;
       play)
         i=$((i + 1))
+        echo "$pres" > "$d/P$i.TXT"
         args='' keys=''
         for a in $rest; do
           case $a in *.keys) keys=$a ;; *) args="$args $a" ;; esac
@@ -211,11 +216,29 @@ for game in $games; do
     [ -f "$d/L$i.TXT" ] && mem=$(tr -d '\r' < "$d/L$i.TXT" | grep -a '^=== memory ' | sed 's/^=== //')
     [ -n "$mem" ] && echo "$game step $i: $mem"
   done
+  if [ -f "$d/LIKE" ]; then
+    like=$(cat "$d/LIKE") l=$work/dos/$(cat "$d/LIKE")
+    for k in "$d"/P*.TXT; do
+      i=$(basename "$k" .TXT | cut -c2-)
+      for f in O R; do
+        same "$game step $i: $f$i, as $like's" "$d/$f$i.TXT" "$l/$f$i.TXT"
+      done
+      if [ -f "$d/S$i.SAV" ] || [ -f "$l/S$i.SAV" ]; then
+        same "$game step $i: save file, as $like's" "$d/S$i.SAV" "$l/S$i.SAV"
+      fi
+      if [ "$(cat "$k")" = --presentation=unix ] &&
+         [ "$(cat "$l/P$i.TXT" 2>/dev/null)" = --presentation=unix ]; then
+        same "$game step $i: L$i, as $like's" "$d/L$i.TXT" "$l/L$i.TXT"
+      fi
+    done
+  fi
   for f in "$d/ROGUE.SCR" "$p/C:\\ROGUE.SCR"; do
     if [ -f "$f" ]; then "$scores" "$f"; else echo "(missing)"; fi > "$f.txt"
   done
   same "$game: score file's entries, DOS and port" "$d/ROGUE.SCR.txt" \
     "$p/C:\\ROGUE.SCR.txt"
+  [ -f "$d/LIKE" ] && same "$game: score file, as $like's" "$d/ROGUE.SCR" \
+    "$work/dos/$like/ROGUE.SCR"
   [ $up = 1 ] && same "$game: score file, port and upstream" "$p/C:\\ROGUE.SCR" "$u/ROGUE.SCR"
 done
 

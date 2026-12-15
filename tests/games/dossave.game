@@ -1,0 +1,11 @@
+# The save game, saved in the DOS presentation and restored in the Unix
+# one: the save file, the screens after the restore, the scores, all as
+# save's, played all in Unix.
+like save
+time 1782911111
+pid 4242
+presentation dos
+play save1.keys
+presentation unix
+play -r save2.keys
+play -s
