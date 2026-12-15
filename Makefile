@@ -216,9 +216,11 @@ host: $(HOST)/rogue-port $(HOST)/rogue-upstream $(HOST)/scores $(HOST)/curstest
 # instructions; every game in tests/games plays the same on DOS (an 8086
 # with a CGA) as the host builds, and the same in the patched host build
 # as in upstream's; the shorter games on each other display adapter; and
-# every game on a PC of 256 KB. Also the unit test of curses
-# (tests/unit.sh), damaged saves and failed saves (tests/badsave.sh), and
-# the screen Rogue leaves (tests/video.sh).
+# every game on a PC of 256 KB. Also the unit test of curses and the
+# presentations (tests/unit.sh), damaged saves and failed saves
+# (tests/badsave.sh), the screen Rogue leaves (tests/video.sh), and the
+# bytes and attributes of each presentation on each adapter
+# (tests/present.sh).
 COMPARE      = sh tests/compare.sh $(TEST)/ROGUET.EXE $(HOST)/rogue-port \
                $(HOST)/rogue-upstream
 
@@ -226,10 +228,11 @@ test: check-8086 $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE $(TEST)/CURSTEST.EXE host
 	sh tests/unit.sh $(TEST)/CURSTEST.EXE $(HOST)/curstest
 	$(COMPARE)
 	for m in mda hercules ega vgaonly; do \
-	  MACHINE=$$m $(COMPARE) walk save || exit 1; done
+	  MACHINE=$$m $(COMPARE) walk save doswalk dossave || exit 1; done
 	MEMKB=256 $(COMPARE)
 	sh tests/badsave.sh $(TEST)/ROGUET.EXE $(HOST)/rogue-port
 	sh tests/video.sh $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE
+	sh tests/present.sh $(TEST)/ROGUET.EXE
 
 check-8086: build/ROGUE.EXE
 	$(WATCOM_ENV) && perl scripts/check-8086 $(ROGUE_OBJS) $(OBJ)/$(KEY_NAME).obj

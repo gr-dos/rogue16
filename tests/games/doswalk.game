@@ -1,0 +1,8 @@
+# The walk game in the DOS presentation, on each display adapter
+# (make test): DOS shows what the host does, byte and attribute, in
+# colour or, on MDA and Hercules, monochrome.
+presentation dos
+time 1782940000
+pid 100
+play walk.keys
+play -s

@@ -20,8 +20,8 @@ a time and a process id, played three ways:
 `tests/compare.sh` plays each game in `tests/games` with all three and
 compares, byte for byte:
 
-- **DOS against port:** the screen, the cursor and the standout cells
-  before every key, what the program printed, its exit status, each save
+- **DOS against port:** the screen (every cell's byte and attribute),
+  the cursor and the standout cells before every key, what the program printed, its exit status, each save
   file, and the score file's used entries. So the 16-bit build plays
   exactly as a 32-bit one: nothing in `int`'s size, the compiler, libc16
   or the DOS screen and keyboard changes the game.
@@ -46,6 +46,15 @@ The two host builds share rogue16's curses (`src/curses.c`) and keys
 - **Host** (`tests/host/hostplat.c`, `mdhost.c`): the same, with the
   screen in memory, and `ROGUE16_HOME` for the directory DOS's build
   would use (the tests give `C:\`, so that the prompts read the same).
+  With `ROGUE16_MONO` set, its screen is monochrome, as on an MDA or
+  Hercules (`plat_colour`); `compare.sh` sets it on those machines.
+
+A log has, for each key, a header (the key's number and label, and the
+cursor), the 25 lines of characters, a line for each line with standout
+(70h) cells, marking them with `^`, and, for each line with any other
+attribute than 07h and 70h, its 80 attributes in hex (`attr 23
+0E0E...`). So a Unix-presentation screen logs only characters and
+standout, and a DOS-presentation one logs its bytes (CP437) and colours.
 
 ### Key scripts
 
@@ -73,6 +82,8 @@ A game, `tests/games/NAME.game`, is lines of:
 | `env NAME [VALUE]` | set (or with no value, unset) a variable for the plays after it |
 | `expect STATUS [TEXT]` | the last play's exit status, and text in its standard error (host) |
 | `noupstream` | compare DOS and the port only: the game uses what upstream lacks |
+| `presentation dos\|unix` | the presentation of the plays after it, passed to DOS and the port as `--presentation=`; the default is `unix`, and `dos` makes the game `noupstream` (upstream has only Unix's) |
+| `like GAME` | each play's save file, output and exit status must be GAME's, its screens too where both played in Unix, and its score file: the same game in other presentations |
 
 The steps of a game share a directory, so a save or a score carries on.
 Standard input is empty (NUL, `/dev/null`): after the tombstone Rogue
@@ -98,8 +109,14 @@ compared between port and upstream.
 `MACHINE` sets DOSBox-X's machine (`cga`, `mda`, `hercules`, `ega`,
 `vgaonly`); `MEMKB` the PC's memory in KB; `KEEP=1` keeps
 `build/run/compare`, where every log is. `make test` plays every game on
-a CGA, `walk` and `save` on each other adapter, and every game on a
-256 KB PC.
+a CGA; `walk`, `save`, `doswalk` and `dossave` on each other adapter;
+and every game on a 256 KB PC.
+
+| game | presentation |
+|---|---|
+| `doswalk`, `dosmonkey` | `walk` and `monkey1`'s keys in the DOS presentation: DOS's bytes and colours must be the host's |
+| `dossave`, `unixsave` | `save`, saved in one presentation and restored in the other: `like save` |
+| `options` | `--help`, `/?`, `--presentation=` with a bad value and in capitals |
 
 The test builds differ from `ROGUE.EXE` only in their keyboard, time and
 process id, the state `ROGUE16_PURSE` and `ROGUE16_EXP` set, and an
@@ -132,12 +149,21 @@ a screen (43, 50 or 28 lines; pages 1 to 3; 40 columns; graphics
 modes), Rogue plays to a quit, and the mode, lines, page and cursor must
 be as before.
 
-## Curses
+## Curses and the presentations
 
 `tests/unit.sh CURSTEST.EXE CURSTEST` (in `make test`):
-`tests/common/curstest.c` tests `src/curses.c` on its own, on DOS with
-libkitchen16's `vsnprintf` and on the host under AddressSanitizer:
-`printw` up to its 511 characters, and past them cut off with `ERR`.
+`tests/common/curstest.c` tests `src/curses.c` and `src/present.c` on
+their own, on DOS with libkitchen16's `vsnprintf` and on the host under
+AddressSanitizer: `printw` up to its 511 characters, and past them cut
+off with `ERR`; what wrote each cell (`A_GLYPH`, `A_SCREEN`), which
+`winch` leaves out; and the byte and attribute painted for each map
+symbol, corner, standout and text cell in the DOS presentation, in
+colour and monochrome, and in the Unix one.
+
+`tests/present.sh ROGUET.EXE` (in `make test`): on `cga`, `ega`,
+`vgaonly`, `mda` and `hercules`, Rogue with no option shows the DOS
+presentation and with `--presentation=unix` the Unix one, checked in
+its log byte and attribute (`docs/PRESENTATION.md`, "Tests").
 
 ## 8086 instructions
 

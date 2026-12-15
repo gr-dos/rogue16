@@ -1,0 +1,7 @@
+# A long game in the DOS presentation (docs/PRESENTATION.md): the screens
+# the DOS build shows, every byte and attribute, are the host's.
+presentation dos
+time 1782922222
+pid 31337
+play monkey1.keys
+play -s
