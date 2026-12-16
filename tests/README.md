@@ -160,10 +160,13 @@ off with `ERR`; what wrote each cell (`A_GLYPH`, `A_SCREEN`), which
 symbol, corner, standout and text cell in the DOS presentation, in
 colour and monochrome, and in the Unix one.
 
-`tests/present.sh ROGUET.EXE` (in `make test`): on `cga`, `ega`,
-`vgaonly`, `mda` and `hercules`, Rogue with no option shows the DOS
-presentation and with `--presentation=unix` the Unix one, checked in
-its log byte and attribute (`docs/PRESENTATION.md`, "Tests").
+`tests/present.sh ROGUET.EXE VIDEO.EXE` (in `make test`): on `cga`,
+`ega`, `vgaonly`, `mcga`, `cga_mono`, `mda` and `hercules`, Rogue with
+no option shows the DOS presentation, with `--presentation=unix` the
+Unix one, and with `--monochrome` or in mode 2 the monochrome one,
+checked in its log byte and attribute. A game is saved and restored
+across the presentations, and the screen after must be the screen
+before (`docs/PRESENTATION.md`, "Tests").
 
 ## 8086 instructions
 

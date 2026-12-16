@@ -75,8 +75,9 @@ number, fails 14).
 DOS presentation's byte and attribute for every map symbol, corner,
 standout and text cell, in colour and monochrome, and the Unix one. On
 DOS with libkitchen16's `vsnprintf` and on the host under
-AddressSanitizer; and the cursor hidden and shown. 41 checks pass on
-each.
+AddressSanitizer; the cursor hidden and shown; and `stdscr` saved and
+restored as `state.c` does, painting the same in every combination of
+presentations. 51 checks pass on each.
 
 ### The presentations (`tests/present.sh`)
 
@@ -85,7 +86,12 @@ DOS presentation, checked in the log read back from video memory (hero
 01h, floor FAh, corner C9h in their colours, or all 07h in mode 7; the
 status line and inventory unchanged text); with `--presentation=unix`,
 ASCII in 07h and 70h only; the cursor hidden on the DOS map, shown at a
-file-name prompt, and never hidden in Unix. 10 checks pass. The reference observations
+file-name prompt, and never hidden in Unix. Also `mcga`, and `cga_mono`
+(colour, as a CGA cannot know its monitor); `--monochrome`, and mode 2,
+monochrome; and a game saved and restored DOS to DOS, DOS to Unix, Unix
+to DOS and Unix to Unix on five adapters, the restored screen the same
+as before the save, byte and attribute. 40 checks pass. A VGA on a
+monochrome monitor cannot be emulated: it is in the hardware checklist. The reference observations
 of Epyx's game are in `docs/PRESENTATION.md`.
 
 ### Display adapters

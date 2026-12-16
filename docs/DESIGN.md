@@ -21,8 +21,9 @@ src/dosscr.c, doskey.c     the PC: video memory, INT 10h, INT 16h
 - **`src/curses.c`, `curses.h`**: the curses Rogue uses, and no more:
   windows and subwindows of `chtype` cells (a character, a standout
   bit, and what wrote it: `A_GLYPH` for one character `addch` put in a
-  window the size of the screen, `A_SCREEN` for text `addstr` or
-  `printw` put in `stdscr`; `winch` leaves those two out), `addch`/`addstr`/`printw` and their `mv`/`w` forms, `clrtoeol`,
+  window the size of the screen on a map line, `A_SCREEN` for other
+  text in `stdscr`; `winch` leaves those two out, and a restore, which
+  puts cells back with `addch`, gets them right by place), `addch`/`addstr`/`printw` and their `mv`/`w` forms, `clrtoeol`,
   `erase`, `clear`, `standout`, `touchwin`, `clearok`, `leaveok`,
   `refresh` (cells that changed since the last refresh, or all of them
   after `clearok`), `curs_set` (the cursor seen or not; the
@@ -38,8 +39,8 @@ src/dosscr.c, doskey.c     the PC: video memory, INT 10h, INT 16h
   it, in the DOS one with map symbols as CP437 bytes and colours. It
   reads `curscr`, which holds what is on the screen, and calls
   `plat_put` with a byte and an IBM attribute.
-- **`src/cmdline.c`**: rogue16's own options, `--presentation=` and
-  `--help`, taken out of `argv` before Rogue's `main` reads it
+- **`src/cmdline.c`**: rogue16's own options, `--presentation=`,
+  `--monochrome` and `--help`, taken out of `argv` before Rogue's `main` reads it
   (`patches/0009-presentation-option.patch`).
 - **`src/plat.h`**: the platform: an 80 × 25 screen of cells, each a
   byte and an attribute, whether it shows colour, a cursor that can be
@@ -81,7 +82,9 @@ The patches in `patches/` (`docs/PROVENANCE.md`) change Rogue only where
 - Cells are written straight into video memory, on the active page.
 - By default the map is drawn in the DOS presentation
   (`docs/PRESENTATION.md`): CP437 symbols and the colours of Epyx's DOS
-  Rogue in mode 3, the same symbols in 07h in modes 7 and 2. With
+  Rogue in mode 3, the same symbols in 07h in modes 7 and 2, on a
+  monochrome monitor a VGA or MCGA BIOS reports, or with
+  `--monochrome`. With
   `--presentation=unix` it is Rogue 5.4.4's ASCII (`@`, `-`, `|`, `+`,
   `#`, `%`, ...). In both, text (messages, the inventory, the
   tombstone) is Rogue's own characters, and standout (what Rogue marks,

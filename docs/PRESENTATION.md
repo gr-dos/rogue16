@@ -5,6 +5,7 @@ rogue16 shows Rogue's screen in one of two ways:
     ROGUE                       the DOS presentation (the default)
     ROGUE --presentation=dos    the same
     ROGUE --presentation=unix   Rogue 5.4.4's ASCII, as on a Unix terminal
+    ROGUE --monochrome          the DOS presentation without colours
     ROGUE --help                the usage (also ROGUE /?)
 
 The option goes with any other: `ROGUE --presentation=unix -r`,
@@ -38,16 +39,29 @@ To tell a map symbol from text, curses records what wrote each cell
 (`src/curses.h`, `A_GLYPH` and `A_SCREEN`; `winch` never returns them,
 so Rogue never sees them):
 
-- A **map symbol** is a single character that `addch` put in a window
-  the size of the screen: `stdscr`, or Rogue's `hw` when a potion or
-  scroll of detection shows its finds. On the map's lines (1 to 22),
-  the DOS presentation remaps it.
+- A **map symbol** is a single character that `addch` put on one of
+  the map's lines (1 to 22) of a window the size of the screen:
+  `stdscr`, or Rogue's `hw` when a potion or scroll of detection shows
+  its finds. The DOS presentation remaps it.
 - **Text** is what `addstr` and `printw` write: messages, `--More--`,
   the status line, the inventory, the help, the tombstone and the score
   list. It is never remapped, so `@`, `:` or `]` in a message, the
   inventory or `Str: 16(16)` stays as Rogue wrote it. A window smaller
   than the screen, such as the inventory list beside the map, is text,
-  whatever wrote it.
+  whatever wrote it. So is a single character on the message line or
+  the status line.
+
+**After a restore** the screen is classified as it was. The save file
+holds `stdscr` as Rogue's characters only: its format is upstream's,
+and the classification is never saved. On a restore, Rogue puts each
+cell back with `addch`. Because the classification goes by place,
+characters on the map's lines become map symbols and the rest become
+text, as during play. Rogue can only save from its command prompt.
+There, the map's lines hold nothing but the map. The text Rogue writes
+over the map (the tombstone, the winner's screen, the score list) comes
+only after the game has ended, when there is nothing to save. Blanks are
+always 07h, whatever wrote them, so a blank with no kind and a restored
+one look the same, attribute and all.
 
 Rogue draws a room's corners as `-`, the same as the top and bottom
 walls. The DOS presentation works out each corner from the cells around
@@ -107,12 +121,25 @@ to 20h (INT 10h, AH=01h), which hides it on MDA, Hercules, CGA, EGA and
 VGA. rogue16 always sets back the shape it found when it ends, or runs
 the shell (`!`).
 
-**Monochrome** is chosen without being asked. In mode 7 (MDA, Hercules,
-or an EGA or VGA on a monochrome monitor) and in mode 2 (CGA's black and
-white text, as `MODE BW80` sets), every cell is 07h, or 70h for standout.
-Only mode 3 has colour. Epyx's game does the same on an MDA: its symbols
-are all 07h. The colour attributes would be wrong on an MDA: 09h, for
-instance, underlines there.
+**Monochrome**: every cell is 07h, or 70h for standout, as Epyx's game
+does on an MDA, where its symbols are all 07h. The colour attributes
+would be wrong there: 09h, for instance, underlines on an MDA. rogue16
+chooses monochrome by itself wherever the PC can say:
+
+| display | how it is known | |
+|---|---|---|
+| MDA, Hercules; an EGA or VGA on a monochrome TTL monitor | mode 7 | monochrome |
+| a CGA in black and white text (`MODE BW80`) | mode 2 | monochrome |
+| a VGA or MCGA on a monochrome analog monitor | mode 3, and the BIOS's active display code (INT 10h AX=1A00h) is 07h or 0Bh (or 01h, 05h) | monochrome |
+| CGA, EGA, VGA, MCGA on a colour monitor | mode 3 | colour |
+| a CGA, or an EGA in mode 3, on a monochrome monitor (composite, or TTL taking CGA's signals) | cannot be known: the adapter does not know its monitor | colour, unless `--monochrome` |
+
+`--monochrome` asks for monochrome whatever the PC says, for the last
+row. On a CGA, `MODE BW80` before `ROGUE` does the same. A VGA on a
+monochrome monitor already shows colours as greys (the BIOS sums them),
+so the symbols stay readable even before rogue16 knows. DOSBox-X has no
+VGA with a monochrome monitor, so that row is untested in emulation; it
+is in the hardware checklist below.
 
 ## Reference
 
@@ -199,17 +226,30 @@ rogue16 is Rogue 5.4.4. It takes Epyx's look, not its game:
   It covers the corners (and that they come and go with their
   neighbours), walls, doors, the hero, floor, passage and every object,
   monsters and magic unchanged, standout as 70h, text and an overlay
-  window not remapped, the status line, a full redraw, monochrome, and
-  the Unix presentation. It also checks the cursor: hidden, shown by
+  window not remapped, the status line, a full redraw, monochrome,
+  `--monochrome`, and the Unix presentation. It saves and restores
+  `stdscr` as Rogue's `state.c` does (each cell from `winch`, back with
+  `mvwaddch`). The screen after must be the same bytes and attributes
+  as before, for each of saved in DOS or Unix and restored in DOS or
+  Unix, in colour and monochrome, with map punctuation in the message
+  and status lines. Text must come back as text and map symbols as
+  map symbols. It also checks the cursor: hidden, shown by
   `curs_set(1)` and while `wgetnstr` reads, and hidden again.
 - `tests/present.sh` (`make test`): `ROGUET.EXE` with no option, on
-  `cga`, `ega`, `vgaonly`, `mda` and `hercules`, must show the DOS
-  presentation. The hero is 01h, the floor FAh and a corner C9h, each
+  `cga`, `ega`, `vgaonly`, `mcga`, `cga_mono` (a CGA's monochrome
+  monitor, which cannot be detected: colour), `mda` and `hercules`, must
+  show the DOS presentation. The hero is 01h, the floor FAh and a corner C9h, each
   with its colour, or 07h on MDA and Hercules, where no cell has an
   attribute but 07h and 70h. The status line and inventory are Rogue's
   text. With `--presentation=unix`, each shows `@` and only 07h and 70h.
   The cursor is hidden on the DOS map, shown at the save's "File name:"
-  prompt in both presentations, and never hidden in Unix.
+  prompt in both presentations, and never hidden in Unix. On the colour
+  machines `--monochrome` gives the monochrome screen, and so does mode
+  2 on `cga` (set by `VIDEO.EXE`). On `cga`, `ega`, `vgaonly`, `mda` and
+  `hercules`, a game is saved and restored four ways: DOS to DOS, DOS to
+  Unix, Unix to DOS and Unix to Unix. In each, the restored screen,
+  lines 1 to 24 with every attribute and standout, must be the screen
+  before the save as the restoring presentation showed it.
 - `tests/compare.sh`: `doswalk` and `dosmonkey` (3,000 random commands)
   are played in the DOS presentation, and every screen's bytes and
   attributes on DOS must be the host build's. `doswalk` runs on every
@@ -234,8 +274,10 @@ after the checklist there:
 2. Find stairs: ≡, blinking black on green (colour).
 3. `i`: the inventory is plain text, its `)` and `]` unchanged.
 4. On an MDA or Hercules card: everything readable, light grey, nothing
-   underlined. On a CGA with a monochrome monitor: run `MODE BW80`
-   first, and the screen should be in grey only.
+   underlined. On a VGA with a monochrome monitor (an IBM 8503, say):
+   the same, without asking. On a CGA or EGA with a monochrome monitor:
+   `ROGUE --monochrome`, or `MODE BW80` then `ROGUE` on a CGA, gives
+   plain grey.
 5. `S` to save, then `ROGUE --presentation=unix -r`: the same game,
    restored, in ASCII. Save again, then `ROGUE -r`: back in the DOS
    presentation.

@@ -2,17 +2,17 @@
 
 The issue's aim: 256 KiB of memory or less. `make measure` measures it
 (`scripts/measure`); the figures below are for version 0.01 with the
-DOS presentation (`docs/PRESENTATION.md`) and its hidden cursor, which
-added 1,998 bytes of code and no data.
+DOS presentation (`docs/PRESENTATION.md`), its hidden cursor and
+monochrome detection, which added 1,977 bytes of code and no data.
 
 ## ROGUE.EXE
 
 | | bytes |
 |---|---:|
-| `ROGUE.EXE` | 136,772 |
-| code (large model, one segment per module) | 119,304 |
+| `ROGUE.EXE` | 136,758 |
+| code (large model, one segment per module) | 119,283 |
 | `DGROUP`: data, BSS and the 8,192-byte stack | 54,352 |
-| loaded, before the heap | 173,664 |
+| loaded, before the heap | 173,648 |
 
 ## While playing
 

@@ -39,7 +39,9 @@ Rogue drew it: a smiley for you, double-line walls, coloured objects,
 in grey on a monochrome screen. To see Rogue 5.4.4's letters and
 punctuation instead (@ for you, - and | for walls), add
 --presentation=unix to any of the above; --presentation=dos is the
-default. Either one restores a game saved in the other.
+default. Either one restores a game saved in the other. MDA, Hercules
+and a VGA's monochrome monitor get grey by themselves; on a CGA or EGA
+driving a monochrome monitor, add --monochrome.
 
 ROGUE.DOC, and the / command (what is this?), use the letters; on the
 DOS screen they are:

@@ -34,8 +34,8 @@ nothing in the environment, and about 200 KB of free memory. Saves
     ROGUE --help    these, and the presentations
 
 The map is drawn in the DOS presentation by default: the PC's CP437
-symbols and the colours of Epyx's DOS Rogue (in monochrome on MDA and
-Hercules). `--presentation=unix` shows Rogue 5.4.4's ASCII instead. A
+symbols and the colours of Epyx's DOS Rogue (in monochrome on MDA,
+Hercules and a VGA's monochrome monitor, or with `--monochrome`). `--presentation=unix` shows Rogue 5.4.4's ASCII instead. A
 save made in either restores in the other
 ([docs/PRESENTATION.md](docs/PRESENTATION.md)).
 
