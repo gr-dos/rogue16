@@ -9,7 +9,7 @@
 #     program's DOS block held, which grows with the heap, and the most
 #     stack used;
 #   - the least memory a machine can have for every game to pass, found
-#     by playing them all on PCs of MEMKB_LIST KB (default 256 240 224 208).
+#     by playing them all on PCs of MEMKB_LIST KB (default 256 240 224 216 212 208).
 #
 #   scripts/measure ROGUE.EXE MAP ROGUET.EXE ROGUE-PORT ROGUE-UPSTREAM
 set -u
@@ -36,7 +36,7 @@ grep ' memory ' "$out" | sed 's/^/  /'
 awk '/ memory / { m = $5 > m ? $5 : m; s = $8 > s ? $8 : s }
   END { printf "most memory: %d bytes; most stack: %d bytes\n", m, s }' "$out"
 
-for kb in ${MEMKB_LIST:-256 240 224 208}; do
+for kb in ${MEMKB_LIST:-256 240 224 216 212 208}; do
   if MEMKB=$kb WORK=$top/build/run/measure sh "$top/tests/compare.sh" \
        "$roguet" "$port" "$upstream" > "$out" 2>&1; then
     echo "a PC of $kb KB: every game passes"

@@ -2,10 +2,13 @@
 # scripts/dist - the DOS package, in build/dist (make dist):
 #
 #   rogue16-VERSION-dos.zip
-#                      one directory, ROGUE16, holding ROGUE.EXE,
-#                      ROGUE.DOC (upstream's rogue.doc.in, the Guide to
-#                      the Dungeons of Doom), README.TXT (dist/README.TXT)
-#                      and COPYING.TXT, in DOS text, to unzip anywhere
+#                      ROGUE.BAT (dist/ROGUE.BAT), the launcher, and one
+#                      directory, ROGUE16, holding ROGUE.EXE, ROGUE.DOC
+#                      (upstream's rogue.doc.in, the Guide to the Dungeons
+#                      of Doom), README.TXT (dist/README.TXT), COPYING.TXT
+#                      and ROGUE16.LIC (rogue16's LICENSE), in DOS text,
+#                      to unzip anywhere: a game package of GR-DOS's
+#                      C:\GAMES (its docs/games.md)
 #   rogue16-VERSION-dos.zip.sha256
 #                      its SHA-256, as sha256sum writes it
 #   COPYING.TXT        every notice ROGUE.EXE needs: Rogue 5.4.4's
@@ -25,7 +28,7 @@ version=$(cat VERSION)
 vendor=vendor/rogue5.4.4
 out=build/dist
 for f in "$exe" LICENSE $vendor/LICENSE.TXT $vendor/rogue.doc.in \
-  dist/README.TXT "$libc16/LICENSE" "$libk16/LICENSE"; do
+  dist/README.TXT dist/ROGUE.BAT "$libc16/LICENSE" "$libk16/LICENSE"; do
   [ -f "$f" ] || { echo "dist: $f not found" >&2; exit 1; }
 done
 rm -rf "$out"
@@ -50,6 +53,8 @@ part() {
 pkg=$out/zip/ROGUE16
 cp "$exe" "$pkg/ROGUE.EXE"
 cp "$out/COPYING.TXT" "$pkg/COPYING.TXT"
+dos < LICENSE > "$pkg/ROGUE16.LIC"
+sed "s/@VERSION@/$version/g" dist/ROGUE.BAT | dos > "$out/zip/ROGUE.BAT"
 # The guide names the program @PROGRAM@ once, in "rogue -s".
 sed 's/@PROGRAM@/rogue/g' $vendor/rogue.doc.in | dos > "$pkg/ROGUE.DOC"
 sed "s/@VERSION@/$version/g; s/@LIBC16@/$(cat "$libc16/VERSION")/; s/@LIBK16@/$(cat "$libk16/VERSION")/" \
@@ -58,10 +63,11 @@ sed "s/@VERSION@/$version/g; s/@LIBC16@/$(cat "$libc16/VERSION")/; s/@LIBK16@/$(
 zip=rogue16-$version-dos.zip
 stamp=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S 2>/dev/null ||
   echo 202601010000.00)
-TZ=UTC touch -t "$stamp" "$pkg"/* "$pkg"
-chmod 644 "$pkg"/*
+TZ=UTC touch -t "$stamp" "$pkg"/* "$pkg" "$out/zip/ROGUE.BAT"
+chmod 644 "$pkg"/* "$out/zip/ROGUE.BAT"
 (cd "$out/zip" && TZ=UTC zip -q -X -D "../$zip" \
-  ROGUE16/ROGUE.EXE ROGUE16/ROGUE.DOC ROGUE16/README.TXT ROGUE16/COPYING.TXT)
+  ROGUE.BAT ROGUE16/ROGUE.EXE ROGUE16/ROGUE.DOC ROGUE16/README.TXT \
+  ROGUE16/COPYING.TXT ROGUE16/ROGUE16.LIC)
 rm -rf "$out/zip"
 (cd "$out" && sha256sum "$zip" > "$zip.sha256")
 ls -l "$out"

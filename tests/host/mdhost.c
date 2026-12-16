@@ -87,6 +87,8 @@ md_scorefile(void)
     strcat(path, "ROGUE.SCR");
     return path;
 }
+/* The host has no GRSAVE (src/mddos.c): every name as it is. */
+char *md_savename(char *name) { return name; }
 void md_sleep(int s) { sleep(s); }
 int md_shellescape(void) { return 0; }
 int md_erasechar(void) { return erasechar(); }

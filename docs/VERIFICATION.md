@@ -77,7 +77,10 @@ standout and text cell, in colour and monochrome, and the Unix one. On
 DOS with libkitchen16's `vsnprintf` and on the host under
 AddressSanitizer; the cursor hidden and shown; and `stdscr` saved and
 restored as `state.c` does, painting the same in every combination of
-presentations. 51 checks pass on each.
+presentations; and `src/savedir.c`, `GRSAVE`'s directory: spaces, a
+trailing `\`, a drive, a drive's root, a root or no program directory,
+the longest `GRSAVE` that fits and one more, and bare names. 62 checks
+pass on each.
 
 ### The presentations (`tests/present.sh`)
 
@@ -108,9 +111,10 @@ that has no memory at B800h; rogue16 sets mode 7 (`docs/DESIGN.md`).
 
 ### The release package (`make test-dist`)
 
-`tests/check-dist` checks the zip: exactly `ROGUE16/ROGUE.EXE`,
-`ROGUE.DOC`, `README.TXT` and `COPYING.TXT`; the EXE the one built; DOS
-text; every license notice whole; the `.sha256`. The zip is built twice
+`tests/check-dist` checks the zip: exactly `ROGUE.BAT` and
+`ROGUE16/ROGUE.EXE`, `ROGUE.DOC`, `README.TXT`, `COPYING.TXT` and
+`ROGUE16.LIC`; the EXE the one built; DOS text; every license notice
+whole, and `ROGUE16.LIC` the repository's `LICENSE`; the `.sha256`. The zip is built twice
 and must be the same bytes. Then `tests/test-dist.sh` unzips it into
 `C:\GAMES` and, from `C:\WORK`, runs `C:\GAMES\ROGUE16\ROGUE.EXE` itself,
 unmodified, with keys in the BIOS buffer: a new game and quit; a new
@@ -118,11 +122,34 @@ game and save; `-r`, restore and quit; `-s`. It checks the exit status
 of each, that `ROGUE.SCR` and `ROGUE.SAV` are made in
 `C:\GAMES\ROGUE16` and nowhere else, that the restore deletes the save,
 and what each printed; on `mda`, `hercules`, `cga`, `ega` and `vgaonly`,
-and on a CGA PC of 256 KB. 78 checks pass.
+and on a CGA PC of 256 KB. Then, on a CGA PC, it plays the package as
+GR-DOS installs it: through `ROGUE.BAT` from `C:\GAMES`, with
+`GRSAVE=D:\SAVES` on another, empty drive, and with a copy of the games
+directory in `D:\OLD\GAMES`. Each run's status, and the directory it
+leaves, are checked:
+
+- a new game; a save, restored with `-r` from `D:\OLD\GAMES`; a save
+  from there, restored from `C:\GAMES`; `-s`
+- a bare name saved and restored (`ROGUE MINE.SAV`); a relative one
+  (`.\X.SAV`), saved and restored in `C:\GAMES`; the `file` option's
+  bare name
+- status 1 through the launcher: `--presentation=bad`, and a save that
+  is not there
+- the longest `GRSAVE` that fits, with an 8.3 name (79 characters), and
+  a name one longer, refused, with the game going on
+- `GRSAVE` set but of no use, each ending with status 1, a message, and
+  nothing written: too long; no such drive; a write-protected one; a file
+  where `SAVES` or `ROGUE16` should be; a missing directory above it
+- `ROGUE.BAT` run where there is no `ROGUE16`, which says so
+
+The saves and the score file must be in `D:\SAVES\ROGUE16`, and both
+games directories unchanged. 137 checks pass, with the runs on each
+adapter above.
 
 ### Memory
 
-`docs/MEMORY.md`: every game passes on a PC of 256, 240 and 224 KB.
+`docs/MEMORY.md`: every game passes on a PC of 256, 240 and 224 KB,
+and fails on 216 KB.
 
 ### On GR-DOS
 

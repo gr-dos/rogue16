@@ -1,10 +1,13 @@
 #!/bin/sh
 # tests/check-dist - check the DOS package scripts/dist made (make
-# check-dist): exactly ROGUE16/ROGUE.EXE, ROGUE.DOC, README.TXT and
-# COPYING.TXT, in capitals; the EXE the one built; the text files in DOS
-# text (CR LF, no bare LF) with no @...@ left; COPYING.TXT holding Rogue
-# 5.4.4's LICENSE.TXT, rogue16's LICENSE and libc16's and libkitchen16's,
-# each whole; README.TXT naming this version; and the .sha256 right.
+# check-dist): exactly ROGUE.BAT and ROGUE16/ROGUE.EXE, ROGUE.DOC,
+# README.TXT, COPYING.TXT and ROGUE16.LIC, in capitals, as GR-DOS's game
+# packages are (its docs/games.md); the EXE the one built; the text files
+# in DOS text (CR LF, no bare LF) with no @...@ left; COPYING.TXT holding
+# Rogue 5.4.4's LICENSE.TXT, rogue16's LICENSE and libc16's and
+# libkitchen16's, each whole; ROGUE16.LIC rogue16's LICENSE, but for its
+# line ends; README.TXT and ROGUE.BAT naming this version; and the
+# .sha256 right.
 #
 #   tests/check-dist ROGUE.EXE LIBC16_DIR LIBK16_DIR
 set -u
@@ -27,18 +30,23 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 names=$(unzip -Z1 "$zip" | tr '\n' ' ')
-check "the zip holds exactly ROGUE16's four files: $names" \
-  [ "$names" = "ROGUE16/ROGUE.EXE ROGUE16/ROGUE.DOC ROGUE16/README.TXT ROGUE16/COPYING.TXT " ]
+check "the zip holds exactly ROGUE.BAT and ROGUE16's five files: $names" \
+  [ "$names" = "ROGUE.BAT ROGUE16/ROGUE.EXE ROGUE16/ROGUE.DOC ROGUE16/README.TXT ROGUE16/COPYING.TXT ROGUE16/ROGUE16.LIC " ]
 check "the .sha256 is the zip's" \
   sh -c "cd build/dist && sha256sum -c --quiet rogue16-$version-dos.zip.sha256"
 
 unzip -q "$zip" -d "$tmp"
 d=$tmp/ROGUE16
 check "ROGUE.EXE is the one built" cmp -s "$exe" "$d/ROGUE.EXE"
-for f in ROGUE.DOC README.TXT COPYING.TXT; do
-  check "$f has a line without CR LF" dos_text "$d/$f"
-  check "$f has a placeholder left" sh -c "! grep -q '@[A-Z0-9]*@' '$d/$f'"
+for f in ROGUE16/ROGUE.DOC ROGUE16/README.TXT ROGUE16/COPYING.TXT \
+  ROGUE16/ROGUE16.LIC ROGUE.BAT; do
+  check "$f has a line without CR LF" dos_text "$tmp/$f"
+  check "$f has a placeholder left" sh -c "! grep -q '@[A-Z0-9]*@' '$tmp/$f'"
 done
+check "ROGUE16.LIC is LICENSE but for its line ends" \
+  sh -c "tr -d '\r' < '$d/ROGUE16.LIC' | cmp -s - LICENSE"
+check "ROGUE.BAT names version $version" \
+  grep -q "^REM rogue16 $version: " "$tmp/ROGUE.BAT"
 tr -d '\r' < "$d/COPYING.TXT" > "$tmp/copying"
 for f in vendor/rogue5.4.4/LICENSE.TXT LICENSE "$libc16/LICENSE" "$libk16/LICENSE"; do
   check "COPYING.TXT holds $f whole" perl -0777 -e '

@@ -48,8 +48,8 @@ ROGUE_NAMES = vers extern armor chase command daemon daemons fight init io \
               passages potions rings rip rooms save scrolls state sticks \
               things weapons wizard
 # rogue16's: the curses subset, the md_ functions (mdkey.c: the keys),
-# the program's directory, and the DOS screen and keyboard.
-R16_NAMES   = curses present cmdline alloc mddos mdkey progdir dosscr
+# the program's directory, GRSAVE's, and the DOS screen and keyboard.
+R16_NAMES   = curses present cmdline alloc mddos mdkey progdir savedir dosscr
 KEY_NAME    = doskey
 
 # Large model, 8086 instructions, as a consumer of libc16 and
@@ -73,7 +73,7 @@ LIBS        = library $(LIBK16L) library $(LIBC16L)
 ROGUE_OBJS  = $(ROGUE_NAMES:%=$(OBJ)/%.obj) $(R16_NAMES:%=$(OBJ)/%.obj)
 PATCHES     = $(sort $(wildcard patches/*.patch))
 R16_HDRS    = src/curses.h src/config.h src/plat.h src/progdir.h src/alloc.h \
-              src/present.h src/cmdline.h
+              src/present.h src/cmdline.h src/savedir.h
 
 all: build/ROGUE.EXE
 
@@ -139,10 +139,10 @@ $(TEST)/VIDEO.EXE: $(TEST)/video.obj $(LIBK16L) $(TOOLS_ENV)
 	  format dos name $@ file $(TEST)/video.obj $(LIBS)
 
 # tests/common/curstest.c: a unit test of src/curses.c on its own.
-$(TEST)/CURSTEST.EXE: $(TEST)/curstest.obj $(OBJ)/curses.obj $(OBJ)/present.obj $(OBJ)/alloc.obj $(LIBK16L) $(TOOLS_ENV)
+$(TEST)/CURSTEST.EXE: $(TEST)/curstest.obj $(OBJ)/curses.obj $(OBJ)/present.obj $(OBJ)/alloc.obj $(OBJ)/savedir.obj $(LIBK16L) $(TOOLS_ENV)
 	$(WATCOM_ENV) && wlink option quiet, nodefaultlibs, stack=8192 \
 	  format dos name $@ file $(TEST)/curstest.obj file $(OBJ)/curses.obj \
-	  file $(OBJ)/present.obj file $(OBJ)/alloc.obj $(LIBS)
+	  file $(OBJ)/present.obj file $(OBJ)/alloc.obj file $(OBJ)/savedir.obj $(LIBS)
 
 # ROGUET.EXE has the test's alloc.obj, which can fail on purpose
 # (ROGUE16_ALLOC_TEST), in place of ROGUE.EXE's.
@@ -206,10 +206,10 @@ $(HOST)/scores: tests/host/scores.c $(SRC)/.stamp
 	$(HOSTCC) $(HOST_CFLAGS) -o $@ tests/host/scores.c $(SRC)/vers.c
 
 # tests/common/curstest.c, for the host, with its memory checked.
-$(HOST)/curstest: tests/common/curstest.c src/curses.c src/present.c src/alloc.c $(R16_HDRS)
+$(HOST)/curstest: tests/common/curstest.c src/curses.c src/present.c src/alloc.c src/savedir.c $(R16_HDRS)
 	@mkdir -p $(HOST)
 	$(HOSTCC) $(HOST_CFLAGS) -fsanitize=address,undefined -o $@ \
-	  tests/common/curstest.c src/curses.c src/present.c src/alloc.c
+	  tests/common/curstest.c src/curses.c src/present.c src/alloc.c src/savedir.c
 
 host: $(HOST)/rogue-port $(HOST)/rogue-upstream $(HOST)/scores $(HOST)/curstest
 

@@ -1,18 +1,19 @@
 # Memory
 
 The issue's aim: 256 KiB of memory or less. `make measure` measures it
-(`scripts/measure`); the figures below are for version 0.01 with the
-DOS presentation (`docs/PRESENTATION.md`), its hidden cursor and
-monochrome detection, which added 1,890 bytes of code and 16 of data.
+(`scripts/measure`); the figures below are for version 0.02: 0.01 with
+the DOS presentation (`docs/PRESENTATION.md`), its hidden cursor and
+monochrome detection, and GR-DOS's `GRSAVE` (`docs/DESIGN.md`), which
+added 3,478 bytes of code and 176 of data.
 
 ## ROGUE.EXE
 
 | | bytes |
 |---|---:|
-| `ROGUE.EXE` | 136,664 |
-| code (large model, one segment per module) | 119,196 |
-| `DGROUP`: data, BSS and the 8,192-byte stack | 54,368 |
-| loaded, before the heap | 173,568 |
+| `ROGUE.EXE` | 138,282 |
+| code (large model, one segment per module) | 120,784 |
+| `DGROUP`: data, BSS and the 8,192-byte stack | 54,528 |
+| loaded, before the heap | 175,312 |
 
 ## While playing
 
@@ -24,13 +25,13 @@ and never shrinks, and the most stack used, for each game in
 
 | game | most memory | most stack |
 |---|---:|---:|
-| walk | 205,344 | 724 |
-| save (play, save) | 195,216 | 2,908 |
-| save (restore, play) | 195,424 | 1,804 |
-| descend (to level 5) | 205,408 | 1,530 |
-| monkey1 to monkey4 (3,000 random keys each) | 204,928 to 205,504 | 830 |
-| seeds (30 dungeons) | 204,832 to 205,600 | 796 |
-| bignum | 194,688 to 205,072 | 2,908 |
+| walk | 207,104 | 724 |
+| save (play, save) | 196,976 | 2,908 |
+| save (restore, play) | 197,184 | 1,808 |
+| descend (to level 5) | 207,168 | 1,530 |
+| monkey1 to monkey4 (3,000 random keys each) | 206,688 to 207,264 | 830 |
+| seeds (30 dungeons) | 206,592 to 207,360 | 796 |
+| bignum | 196,448 to 206,832 | 2,908 |
 
 The most is reached at the end of a game: the top ten scores are read
 into a table of 10 entries of 1,040 bytes (upstream keeps 1,024 bytes
@@ -38,26 +39,36 @@ for each name, the score file's format). During play the heap holds the
 level's monsters and objects, the curses windows (three of 80 × 25
 cells, 4,000 bytes each) and the item names.
 
-**ROGUE.EXE needs about 206,000 bytes of free conventional memory.**
+**ROGUE.EXE needs at most about 207,000 bytes of free conventional
+memory**: the test build's figure, with its 3 KB of test code and its
+log buffers.
 
 ## On a 256 KB PC
 
 `make test` plays every game on a DOSBox-X PC of 256 KB (`MEMKB=256`),
-where 220,048 bytes are free after DOSBox-X's DOS, and `make test-dist`
-plays the release package there. `make measure` plays them on smaller
-PCs too:
+and `make test-dist` plays the release package there. `make measure`
+plays them all on smaller PCs too, to find the least that will do:
 
-| PC | free | every game |
-|---|---:|---|
-| 256 KB | 220,048 | passes |
-| 240 KB | 221,872 | passes |
-| 224 KB | 205,776 | passes, with 176 bytes to spare |
-| 208 KB | 189,696 | fails: out of memory |
+| PC | every game |
+|---|---|
+| 256 KB | passes |
+| 240 KB | passes |
+| 224 KB | passes |
+| 216 KB | fails: out of memory |
+| 212 KB | fails: out of memory |
+| 208 KB | fails: out of memory |
 
-So a 256 KB PC runs rogue16 when DOS, drivers and TSRs leave it about
-206 KB. MS-DOS 3.3 and its COMMAND.COM take some 50 to 60 KB, which
-leaves 200 to 210 KB on a 256 KB PC with nothing else loaded: enough, but
-little to spare. On 512 KB or 640 KB there is plenty.
+So rogue16 runs on a DOSBox-X PC of 224 KB, 32 KB below the aim. On a
+real 256 KB PC, MS-DOS 3.3 and its COMMAND.COM take some 50 to 60 KB,
+which leaves about what the game needs: enough with nothing else
+loaded, but little room for drivers and TSRs. On 512 KB or 640 KB there
+is plenty.
+
+DOSBox-X's own memory map makes its PCs of 240 and 256 KB leave about
+the same free, and the most memory above is the test build's. So the
+least PC is found by playing the games, not by comparing their figures
+with what a PC has free. These docs once did that (PR #4), and gave a
+224 KB PC 176 bytes to spare where it has some 8 KB.
 
 Out of memory, rogue16 ends the game with "rogue: out of memory" and
 exit status 1 (`src/alloc.c`). Upstream does not check what `malloc`
