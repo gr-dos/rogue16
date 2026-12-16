@@ -7,9 +7,13 @@
  * active page.  Otherwise it sets mode 7 if the equipment word says the
  * display is monochrome, else mode 3.  Mode 2 or 3 with a monochrome
  * display in the equipment word is not kept: an MDA or Hercules card has
- * no B800h (DOSBox-X's start that way), so it gets mode 7 too.  Normal
- * cells have attribute 07h and standout ones 70h (reverse video), which
- * every adapter shows, in colour or not.
+ * no B800h (DOSBox-X's start that way), so it gets mode 7 too.  Each
+ * cell gets the character and attribute plat_put is given; plat_colour
+ * says whether the screen shows colours: mode 3, unless a VGA or MCGA
+ * BIOS says its monitor is monochrome.
+ * plat_cursor_show hides the cursor and shows it, with the shape it
+ * had or, if it was hidden at the start, the mode's usual one; and
+ * plat_scr_end sets back the shape it found, hidden or not.
  *
  * When it sets a mode, plat_scr_end sets back the screen it found: the
  * mode; its lines (43 or 50 on an EGA or VGA, 28 on a VGA), from the
@@ -23,11 +27,27 @@
 #include <dos.h>
 #include "plat.h"
 
-#define ATTR_NORMAL   0x07
-#define ATTR_STANDOUT 0x70
-
 static unsigned short __far *video;  /* the page's first cell */
 static unsigned char page;           /* the active display page */
+static int colour;                   /* the mode is 3: 16 colours */
+static unsigned shape;               /* the cursor's shape plat_scr_init found */
+static unsigned seen;                /* a shape that is seen: shape, or not */
+static int hidden = -1;              /* the cursor is not seen; -1: unknown */
+static int changed;                  /* plat_cursor_show set a shape */
+
+/*
+ * Whether a cursor shape (start line in the high byte, end line in the
+ * low) may show no cursor: bit 5 of the start line, as BIOSes and
+ * programs hide it, or a start line past the end line, which an EGA or
+ * VGA does not show (an MDA or CGA shows it in two parts).  Either way
+ * the cursor is shown with the mode's own shape instead, and hidden
+ * with 2000h.
+ */
+static int
+invisible(unsigned s)
+{
+    return (s & 0x2000) != 0 || ((s >> 8) & 0x1f) > (s & 0x1f);
+}
 
 /* The screen plat_scr_init found, to set back; mode -1: nothing to. */
 static struct {
@@ -72,6 +92,27 @@ is_vga(void)
     r.x.ax = 0x1a00;        /* VGA: get the display combination */
     int86(0x10, &r, &r);
     return r.h.al == 0x1a;
+}
+
+/*
+ * Whether a VGA or MCGA BIOS says its display is monochrome: its active
+ * display code (INT 10h AX=1A00h) is an MDA (01h), an EGA on a
+ * monochrome monitor (05h), a VGA on a monochrome analog monitor (07h),
+ * or an MCGA on one (0Bh).  Without such a BIOS (MDA, Hercules, CGA,
+ * EGA) the mode says it: 7 is monochrome, and an EGA on its monochrome
+ * monitor has no other text mode.
+ */
+static int
+mono_display(void)
+{
+    union REGS r;
+
+    r.x.ax = 0x1a00;
+    int86(0x10, &r, &r);
+    if (r.h.al != 0x1a)
+        return 0;
+    return r.h.bl == 0x01 || r.h.bl == 0x05 || r.h.bl == 0x07
+           || r.h.bl == 0x0b;
 }
 
 /* The number of text lines, from the BIOS of an EGA or later, else 25. */
@@ -154,11 +195,44 @@ plat_scr_init(void)
     }
     video = (unsigned short __far *)
         MK_FP(mode == 7 ? 0xb000 : 0xb800, bios_word(0x4e));
+    colour = mode == 3 && !mono_display();
+    r.h.ah = 0x03;          /* the cursor's shape, to set back */
+    r.h.bh = page;
+    int86(0x10, &r, &r);
+    shape = r.x.cx;
+    hidden = -1;            /* so the first plat_cursor_show sets a shape */
+    /* the BIOS's own underline: an MDA's 14-line cells, a CGA's 8 (an
+       EGA's and VGA's BIOS scale it to their cells) */
+    seen = invisible(shape) ? (mode == 7 ? 0x0b0c : 0x0607) : shape;
+    changed = 0;
+}
+
+/*
+ * Colour is mode 3 on a display not known to be monochrome: mode 7 (MDA,
+ * Hercules, an EGA or VGA on a monochrome monitor) and mode 2 (black and
+ * white) are not, nor mode 3 where a VGA or MCGA BIOS says the monitor is
+ * monochrome (mono_display).  A CGA or EGA cannot say what monitor it
+ * drives: on a monochrome one in mode 3, --monochrome (src/cmdline.c).
+ */
+int
+plat_colour(void)
+{
+    return colour;
 }
 
 void
 plat_scr_end(void)
 {
+    union REGS r;
+
+    if (changed)            /* the shape it found, seen or not */
+    {
+        r.h.ah = 0x01;
+        r.x.cx = shape;
+        int86(0x10, &r, &r);
+        changed = 0;
+        hidden = -1;
+    }
     if (old.mode >= 0)
     {
         restore();
@@ -170,8 +244,27 @@ void
 plat_put(int y, int x, int ch, int attr)
 {
     video[y * PLAT_COLS + x] = (unsigned short)
-        (((attr == PLAT_STANDOUT ? ATTR_STANDOUT : ATTR_NORMAL) << 8)
-         | (ch & 0xff));
+        (((attr & 0xff) << 8) | (ch & 0xff));
+}
+
+/*
+ * Hide the cursor by its start line's bit 5 (2000h: no cursor on the
+ * 6845 of an MDA, Hercules or CGA, and on an EGA's or VGA's BIOS), or
+ * show it: with the shape plat_scr_init found, or, if that one was
+ * hidden, the mode's usual underline (seen).
+ */
+void
+plat_cursor_show(int on)
+{
+    union REGS r;
+
+    if (hidden == !on)
+        return;
+    r.h.ah = 0x01;          /* set the cursor's shape */
+    r.x.cx = on ? seen : 0x2000;
+    int86(0x10, &r, &r);
+    hidden = !on;
+    changed = 1;
 }
 
 void

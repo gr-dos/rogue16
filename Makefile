@@ -48,7 +48,7 @@ ROGUE_NAMES = vers extern armor chase command daemon daemons fight init io \
               things weapons wizard
 # rogue16's: the curses subset, the md_ functions (mdkey.c: the keys),
 # the program's directory, and the DOS screen and keyboard.
-R16_NAMES   = curses alloc mddos mdkey progdir dosscr
+R16_NAMES   = curses present cmdline alloc mddos mdkey progdir dosscr
 KEY_NAME    = doskey
 
 # Large model, 8086 instructions, as a consumer of libc16 and
@@ -71,7 +71,8 @@ LIBS        = library $(LIBK16L) library $(LIBC16L)
 
 ROGUE_OBJS  = $(ROGUE_NAMES:%=$(OBJ)/%.obj) $(R16_NAMES:%=$(OBJ)/%.obj)
 PATCHES     = $(sort $(wildcard patches/*.patch))
-R16_HDRS    = src/curses.h src/config.h src/plat.h src/progdir.h src/alloc.h
+R16_HDRS    = src/curses.h src/config.h src/plat.h src/progdir.h src/alloc.h \
+              src/present.h src/cmdline.h
 
 all: build/ROGUE.EXE
 
@@ -137,10 +138,10 @@ $(TEST)/VIDEO.EXE: $(TEST)/video.obj $(LIBK16L) $(TOOLS_ENV)
 	  format dos name $@ file $(TEST)/video.obj $(LIBS)
 
 # tests/common/curstest.c: a unit test of src/curses.c on its own.
-$(TEST)/CURSTEST.EXE: $(TEST)/curstest.obj $(OBJ)/curses.obj $(OBJ)/alloc.obj $(LIBK16L) $(TOOLS_ENV)
+$(TEST)/CURSTEST.EXE: $(TEST)/curstest.obj $(OBJ)/curses.obj $(OBJ)/present.obj $(OBJ)/alloc.obj $(LIBK16L) $(TOOLS_ENV)
 	$(WATCOM_ENV) && wlink option quiet, nodefaultlibs, stack=8192 \
 	  format dos name $@ file $(TEST)/curstest.obj file $(OBJ)/curses.obj \
-	  file $(OBJ)/alloc.obj $(LIBS)
+	  file $(OBJ)/present.obj file $(OBJ)/alloc.obj $(LIBS)
 
 # ROGUET.EXE has the test's alloc.obj, which can fail on purpose
 # (ROGUE16_ALLOC_TEST), in place of ROGUE.EXE's.
@@ -171,7 +172,7 @@ HOST        := build/host
 HOSTCC      ?= gcc
 HOST_CFLAGS  = -m32 -std=gnu17 -O1 -fwrapv -w -DROGUE16_HOST -DROGUE16_ALLOC_TEST \
                -Isrc -Itests/common
-HOST_R16    = src/curses.c src/alloc.c src/mdkey.c tests/host/hostplat.c \
+HOST_R16    = src/curses.c src/present.c src/cmdline.c src/alloc.c src/mdkey.c tests/host/hostplat.c \
               tests/host/mdhost.c tests/common/keyscript.c tests/common/setstate.c
 HOST_DEPS   = $(HOST_R16) $(R16_HDRS) tests/common/keyscript.h
 
@@ -195,6 +196,7 @@ $(UPSRC)/.stamp: $(ROGUE_NAMES:%=$(VENDOR)/%.c)
 
 $(HOST)/rogue-upstream: $(UPSRC)/.stamp $(HOST_DEPS)
 	$(HOSTCC) $(HOST_CFLAGS) -DALLSCORES '-DSCOREFILE="ROGUE.SCR"' \
+	  -DPRESENT_DEFAULT=PRESENT_UNIX \
 	  -I$(UPSRC) -o $@ $(ROGUE_NAMES:%=$(UPSRC)/%.c) $(HOST_R16)
 
 # tests/host/scores.c: a score file's used entries, decoded.
@@ -203,10 +205,10 @@ $(HOST)/scores: tests/host/scores.c $(SRC)/.stamp
 	$(HOSTCC) $(HOST_CFLAGS) -o $@ tests/host/scores.c $(SRC)/vers.c
 
 # tests/common/curstest.c, for the host, with its memory checked.
-$(HOST)/curstest: tests/common/curstest.c src/curses.c src/alloc.c $(R16_HDRS)
+$(HOST)/curstest: tests/common/curstest.c src/curses.c src/present.c src/alloc.c $(R16_HDRS)
 	@mkdir -p $(HOST)
 	$(HOSTCC) $(HOST_CFLAGS) -fsanitize=address,undefined -o $@ \
-	  tests/common/curstest.c src/curses.c src/alloc.c
+	  tests/common/curstest.c src/curses.c src/present.c src/alloc.c
 
 host: $(HOST)/rogue-port $(HOST)/rogue-upstream $(HOST)/scores $(HOST)/curstest
 
@@ -214,9 +216,11 @@ host: $(HOST)/rogue-port $(HOST)/rogue-upstream $(HOST)/scores $(HOST)/curstest
 # instructions; every game in tests/games plays the same on DOS (an 8086
 # with a CGA) as the host builds, and the same in the patched host build
 # as in upstream's; the shorter games on each other display adapter; and
-# every game on a PC of 256 KB. Also the unit test of curses
-# (tests/unit.sh), damaged saves and failed saves (tests/badsave.sh), and
-# the screen Rogue leaves (tests/video.sh).
+# every game on a PC of 256 KB. Also the unit test of curses and the
+# presentations (tests/unit.sh), damaged saves and failed saves
+# (tests/badsave.sh), the screen Rogue leaves (tests/video.sh), and the
+# bytes and attributes of each presentation on each adapter
+# (tests/present.sh).
 COMPARE      = sh tests/compare.sh $(TEST)/ROGUET.EXE $(HOST)/rogue-port \
                $(HOST)/rogue-upstream
 
@@ -224,10 +228,11 @@ test: check-8086 $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE $(TEST)/CURSTEST.EXE host
 	sh tests/unit.sh $(TEST)/CURSTEST.EXE $(HOST)/curstest
 	$(COMPARE)
 	for m in mda hercules ega vgaonly; do \
-	  MACHINE=$$m $(COMPARE) walk save || exit 1; done
+	  MACHINE=$$m $(COMPARE) walk save doswalk dossave || exit 1; done
 	MEMKB=256 $(COMPARE)
 	sh tests/badsave.sh $(TEST)/ROGUET.EXE $(HOST)/rogue-port
 	sh tests/video.sh $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE
+	sh tests/present.sh $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE
 
 check-8086: build/ROGUE.EXE
 	$(WATCOM_ENV) && perl scripts/check-8086 $(ROGUE_OBJS) $(OBJ)/$(KEY_NAME).obj

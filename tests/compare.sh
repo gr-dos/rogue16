@@ -8,6 +8,8 @@
 #     16-bit build plays exactly as a 32-bit one. Of the score files,
 #     only the entries games reached: the rest hold random filler, which
 #     a 16-bit int keeps differently (tests/host/scores.c).
+#   Every play is in the Unix presentation (--presentation=unix), but
+#   where a game says otherwise (its presentation line).
 #   - rogue-port against rogue-upstream, Rogue 5.4.4 unpatched but for
 #     its save file's name (the Makefile): the same, but for the 80-byte
 #     record of the screen's size in the save file, whose unused bytes
@@ -44,6 +46,13 @@ done
 rm -rf "$work"
 mkdir -p "$work/dos" "$work/port" "$work/upstream"
 
+# The host builds show a monochrome screen as an MDA or Hercules does
+# (src/present.c, tests/host/hostplat.c).
+case $MACHINE in
+  mda|hercules) mono=ROGUE16_MONO=1 ;;
+  *) mono= ;;
+esac
+
 # DOS records an exit status with ERRORLEVEL, which tests "at least".
 {
   printf '@echo off\r\n'
@@ -63,7 +72,7 @@ mkdir -p "$work/dos" "$work/port" "$work/upstream"
 for game in $games; do
   spec=$top/tests/games/$game.game
   [ -f "$spec" ] || { echo "no game $game" >&2; exit 2; }
-  time=0 pid=0 i=0 envs='' builds='port upstream'
+  time=0 pid=0 i=0 envs='' builds='port upstream' pres=--presentation=unix
   d=$work/dos/$game
   for b in dos port upstream; do mkdir -p "$work/$b/$game"; done
   cp "$roguet" "$d/ROGUET.EXE"
@@ -89,8 +98,20 @@ for game in $games; do
       noupstream) # the game is not upstream's: compare DOS and port only
             builds=port
             : > "$work/port/$game/NOUPSTREAM" ;;
+      presentation) # presentation dos|unix: for the plays that follow
+            # (default unix); upstream has only unix, so dos is noupstream
+            pres=--presentation=$rest
+            if [ "$rest" != unix ]; then
+              builds=port
+              : > "$work/port/$game/NOUPSTREAM"
+            fi ;;
+      like) # like GAME: each play's save file, output and exit status are
+            # GAME's, its screens too where both were in unix, and so is
+            # the score file: a game the same but for its presentations
+            echo "$rest" > "$work/dos/$game/LIKE" ;;
       play)
         i=$((i + 1))
+        echo "$pres" > "$d/P$i.TXT"
         args='' keys=''
         for a in $rest; do
           case $a in *.keys) keys=$a ;; *) args="$args $a" ;; esac
@@ -104,14 +125,16 @@ for game in $games; do
         done
         printf 'set ROGUE16_KEYS=K%s.TXT\r\nset ROGUE16_LOG=L%s.TXT\r\n' $i $i \
           >> "$d/GAME.BAT"
-        printf 'ROGUET%s <NUL >O%s.TXT\r\ncall RC %s\r\n' "$args" $i $i >> "$d/GAME.BAT"
+        printf 'ROGUET %s%s <NUL >O%s.TXT\r\ncall RC %s\r\n' "$pres" "$args" $i $i >> "$d/GAME.BAT"
         printf 'if exist ROGUE.SAV copy ROGUE.SAV S%s.SAV >NUL\r\n' $i >> "$d/GAME.BAT"
         for b in $builds; do
           eval "exe=\$$b"
+          # upstream's main has no --presentation: it is always unix
+          if [ $b = port ]; then barg="$pres$args"; else barg=$args; fi
           (cd "$work/$b/$game" &&
             env ROGUE16_KEYS=K$i.TXT ROGUE16_LOG=L$i.TXT ROGUE16_TIME=$time \
             ROGUE16_PID=$pid ROGUE16_HOME='C:\' ROGUEOPTS=name=Tester TZ=UTC \
-            $envs "$exe" $args < /dev/null > O$i.TXT 2> E$i.TXT
+            $mono $envs "$exe" $barg < /dev/null > O$i.TXT 2> E$i.TXT
             echo $? > R$i.TXT
             for s in 'C:\ROGUE.SAV' 'C:\rogue.save'; do
               if [ -f "$s" ]; then cp "$s" S$i.SAV; fi
@@ -145,7 +168,7 @@ norm() {
              cat "$1"
            fi ;;
     *.SCR) cat "$1" ;;
-    *) tr -d '\r' < "$1" | grep -v '^=== memory ' ;;
+    *) tr -d '\r' < "$1" | grep -av '^=== memory ' ;;
   esac
 }
 
@@ -190,14 +213,32 @@ for game in $games; do
       fi
     fi
     mem=
-    [ -f "$d/L$i.TXT" ] && mem=$(tr -d '\r' < "$d/L$i.TXT" | grep '^=== memory ' | sed 's/^=== //')
+    [ -f "$d/L$i.TXT" ] && mem=$(tr -d '\r' < "$d/L$i.TXT" | grep -a '^=== memory ' | sed 's/^=== //')
     [ -n "$mem" ] && echo "$game step $i: $mem"
   done
+  if [ -f "$d/LIKE" ]; then
+    like=$(cat "$d/LIKE") l=$work/dos/$(cat "$d/LIKE")
+    for k in "$d"/P*.TXT; do
+      i=$(basename "$k" .TXT | cut -c2-)
+      for f in O R; do
+        same "$game step $i: $f$i, as $like's" "$d/$f$i.TXT" "$l/$f$i.TXT"
+      done
+      if [ -f "$d/S$i.SAV" ] || [ -f "$l/S$i.SAV" ]; then
+        same "$game step $i: save file, as $like's" "$d/S$i.SAV" "$l/S$i.SAV"
+      fi
+      if [ "$(cat "$k")" = --presentation=unix ] &&
+         [ "$(cat "$l/P$i.TXT" 2>/dev/null)" = --presentation=unix ]; then
+        same "$game step $i: L$i, as $like's" "$d/L$i.TXT" "$l/L$i.TXT"
+      fi
+    done
+  fi
   for f in "$d/ROGUE.SCR" "$p/C:\\ROGUE.SCR"; do
     if [ -f "$f" ]; then "$scores" "$f"; else echo "(missing)"; fi > "$f.txt"
   done
   same "$game: score file's entries, DOS and port" "$d/ROGUE.SCR.txt" \
     "$p/C:\\ROGUE.SCR.txt"
+  [ -f "$d/LIKE" ] && same "$game: score file, as $like's" "$d/ROGUE.SCR" \
+    "$work/dos/$like/ROGUE.SCR"
   [ $up = 1 ] && same "$game: score file, port and upstream" "$p/C:\\ROGUE.SCR" "$u/ROGUE.SCR"
 done
 

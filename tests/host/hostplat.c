@@ -16,7 +16,7 @@
 #include "keyscript.h"
 
 static unsigned short cells[PLAT_LINES * PLAT_COLS];
-static int cury, curx;
+static int cury, curx, hidden;
 static FILE *keys = NULL, *logf = NULL;
 static long nkeys = 0;
 
@@ -28,13 +28,27 @@ plat_scr_init(void)
 void
 plat_scr_end(void)
 {
+    hidden = 0;
 }
 
 void
 plat_put(int y, int x, int ch, int attr)
 {
     cells[y * PLAT_COLS + x] = (unsigned short) ((ch & 0xff)
-        | (attr == PLAT_STANDOUT ? 0x100 : 0));
+        | ((attr & 0xff) << 8));
+}
+
+/* As a monochrome screen when ROGUE16_MONO is set (tests/README.md). */
+int
+plat_colour(void)
+{
+    return getenv("ROGUE16_MONO") == NULL;
+}
+
+void
+plat_cursor_show(int on)
+{
+    hidden = !on;
 }
 
 void
@@ -59,11 +73,11 @@ plat_getkey(void)
     key = ks_next(keys, label, sizeof label);
     if (key < 0)
     {
-        ks_dump(logf, nkeys, "end of keys", cells, cury, curx);
+        ks_dump(logf, nkeys, "end of keys", cells, cury, curx, hidden);
         fclose(logf);
         exit(98);
     }
-    ks_dump(logf, nkeys, label, cells, cury, curx);
+    ks_dump(logf, nkeys, label, cells, cury, curx, hidden);
     fflush(logf);
     nkeys++;
     return key;

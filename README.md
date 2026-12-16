@@ -31,6 +31,13 @@ nothing in the environment, and about 200 KB of free memory. Saves
     ROGUE           a new game
     ROGUE -r        go on with the saved game
     ROGUE -s        the top ten scores
+    ROGUE --help    these, and the presentations
+
+The map is drawn in the DOS presentation by default: the PC's CP437
+symbols and the colours of Epyx's DOS Rogue (in monochrome on MDA,
+Hercules and a VGA's monochrome monitor, or with `--monochrome`). `--presentation=unix` shows Rogue 5.4.4's ASCII instead. A
+save made in either restores in the other
+([docs/PRESENTATION.md](docs/PRESENTATION.md)).
 
 `dist/README.TXT` (the package's `README.TXT`) has the rest.
 
@@ -40,6 +47,9 @@ nothing in the environment, and about 200 KB of free memory. Saves
   its exact archive and checksum, the licenses, and every change.
 - [docs/DESIGN.md](docs/DESIGN.md): how the port is built, the display,
   keys and files, and what differs from Rogue 5.4.4 on Unix.
+- [docs/PRESENTATION.md](docs/PRESENTATION.md): the DOS and Unix
+  presentations, the mapping to CP437 and colours, what it was observed
+  from, and its limits.
 - [docs/MEMORY.md](docs/MEMORY.md): size and memory, measured.
 - [docs/VERIFICATION.md](docs/VERIFICATION.md): what is tested, under
   emulation, and the plan for real hardware.

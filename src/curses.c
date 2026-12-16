@@ -12,6 +12,7 @@
  * curscr holds what is on the screen.  wrefresh copies the window's
  * changed cells to the screen where they differ from curscr; with
  * clearok on the window or on curscr it repaints the whole screen.
+ * src/present.c says how each cell of curscr is shown.
  *
  * Copyright (C) 2026 Graham Ollis.  MIT license: see LICENSE.
  */
@@ -20,12 +21,15 @@
 #include "alloc.h"
 #include "curses.h"
 #include "plat.h"
+#include "present.h"
 
 WINDOW *stdscr = NULL, *curscr = NULL;
 int LINES = 0, COLS = 0;
 
 static bool started = FALSE;    /* initscr has been called */
 static bool ended = TRUE;       /* the screen is not in curses mode */
+static int visibility = 1;      /* curs_set: 0 invisible, 1 or 2 seen */
+static int shown = -1;          /* what the last refresh showed, or -1 */
 
 #define BLANK ((chtype) ' ')
 
@@ -143,6 +147,7 @@ initscr(void)
         COLS = PLAT_COLS;
         stdscr = newwin(LINES, COLS, 0, 0);
         curscr = newwin(LINES, COLS, 0, 0);
+        visibility = present_cursor();
         started = TRUE;
     }
     plat_scr_init();
@@ -156,7 +161,8 @@ endwin(void)
 {
     if (!ended)
     {
-        plat_scr_end();
+        plat_scr_end();         /* which shows the cursor */
+        shown = -1;
         ended = TRUE;
     }
     return OK;
@@ -206,10 +212,12 @@ putcell(WINDOW *win, chtype c)
     return ERR;
 }
 
-int
-waddch(WINDOW *win, chtype ch)
+/* waddch, with kind (A_GLYPH, A_SCREEN or 0) for the cells it writes. */
+static int
+addch_kind(WINDOW *win, chtype ch, chtype kind)
 {
-    chtype attrs = (chtype) ((ch & A_ATTRIBUTES) | win->_attrs);
+    chtype attrs = (chtype) (((ch & A_ATTRIBUTES) & ~A_KIND)
+                             | win->_attrs | kind);
     unsigned c = ch & A_CHARTEXT;
     char *s;
 
@@ -249,11 +257,32 @@ waddch(WINDOW *win, chtype ch)
     }
 }
 
+/*
+ * A single character in a window the size of the screen is a map symbol
+ * on the map's lines; elsewhere it is text, as waddstr's (A_SCREEN in
+ * stdscr).  So where a character goes, not only how, says what it is,
+ * and rs_read_window, which puts every saved cell back with waddch,
+ * gives each the kind it had: only Rogue's map is on the map's lines
+ * whenever it can save.
+ */
+int
+waddch(WINDOW *win, chtype ch)
+{
+    chtype kind = win == stdscr ? A_SCREEN : 0;
+
+    if (win->_maxy == LINES && win->_maxx == COLS
+        && present_map_line(win->_cury))
+        kind = A_GLYPH;
+    return addch_kind(win, ch, kind);
+}
+
 int
 waddstr(WINDOW *win, const char *s)
 {
+    chtype kind = win == stdscr ? A_SCREEN : 0;
+
     while (*s != '\0')
-        if (waddch(win, (chtype) (unsigned char) *s++) == ERR)
+        if (addch_kind(win, (chtype) (unsigned char) *s++, kind) == ERR)
             return ERR;
     return OK;
 }
@@ -331,7 +360,7 @@ mvprintw(int y, int x, const char *fmt, ...)
 chtype
 winch(WINDOW *win)
 {
-    return win->_y[win->_cury][win->_curx];
+    return (chtype) (win->_y[win->_cury][win->_curx] & ~A_KIND);
 }
 
 int
@@ -413,14 +442,6 @@ leaveok(WINDOW *win, bool bf)
     return OK;
 }
 
-/* Write one cell to the screen. */
-static void
-paint(int y, int x, chtype c)
-{
-    plat_put(y, x, (int) (c & A_CHARTEXT),
-        (c & A_STANDOUT) ? PLAT_STANDOUT : PLAT_NORMAL);
-}
-
 int
 wrefresh(WINDOW *win)
 {
@@ -455,7 +476,7 @@ wrefresh(WINDOW *win)
                 {
                     curscr->_y[sy][sx] = win->_y[y][x];
                     if (!repaint)
-                        paint(sy, sx, win->_y[y][x]);
+                        present_paint(sy, sx);
                 }
             }
             win->_firstch[y] = win->_lastch[y] = -1;
@@ -470,11 +491,13 @@ wrefresh(WINDOW *win)
     {
         for (sy = 0; sy < LINES; sy++)
             for (sx = 0; sx < COLS; sx++)
-                paint(sy, sx, curscr->_y[sy][sx]);
+                present_paint(sy, sx);
         win->_clear = FALSE;
         curscr->_clear = FALSE;
     }
     plat_cursor(curscr->_cury, curscr->_curx);
+    shown = visibility != 0;
+    plat_cursor_show(shown);
     win->_touched = FALSE;
     return OK;
 }
@@ -482,16 +505,19 @@ wrefresh(WINDOW *win)
 int
 wgetch(WINDOW *win)
 {
-    if (win->_touched)
+    if (win->_touched || shown != (visibility != 0))
         wrefresh(win);
     return plat_getkey();
 }
 
-/* Read a line without echo, as wgetnstr does with noecho set. */
+/*
+ * Read a line without echo, as wgetnstr does with noecho set; the cursor
+ * is shown while it reads (curs_set).
+ */
 int
 wgetnstr(WINDOW *win, char *str, int n)
 {
-    int c, len = 0;
+    int c, len = 0, was = curs_set(1);
 
     for (;;)
     {
@@ -509,6 +535,7 @@ wgetnstr(WINDOW *win, char *str, int n)
             str[len++] = (char) c;
     }
     str[len] = '\0';
+    curs_set(was);
     return OK;
 }
 
@@ -524,6 +551,23 @@ mvcur(int oldrow, int oldcol, int newrow, int newcol)
     }
     plat_cursor(newrow, newcol);
     return OK;
+}
+
+/*
+ * Whether the cursor is seen: 0 not, 1 or 2 (very visible, the same
+ * here) seen; returns what it was.  initscr starts it as the
+ * presentation says (src/present.c: seen in Unix's, not in DOS's).  The
+ * next refresh shows the change.
+ */
+int
+curs_set(int vis)
+{
+    int was = visibility;
+
+    if (vis < 0 || vis > 2)
+        return ERR;
+    visibility = vis;
+    return was;
 }
 
 int

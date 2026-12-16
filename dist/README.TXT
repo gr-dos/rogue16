@@ -32,6 +32,29 @@ Playing
     ROGUE -r           go on with the saved game
     ROGUE ROGUE.SAV    go on with the saved game in that file
     ROGUE -s           the top ten scores
+    ROGUE --help       these, and the presentations
+
+The map is drawn with the PC's own symbols and colours, as Epyx's DOS
+Rogue drew it: a smiley for you, double-line walls, coloured objects,
+in grey on a monochrome screen. To see Rogue 5.4.4's letters and
+punctuation instead (@ for you, - and | for walls), add
+--presentation=unix to any of the above; --presentation=dos is the
+default. Either one restores a game saved in the other. MDA, Hercules
+and a VGA's monochrome monitor get grey by themselves; on a CGA or EGA
+driving a monochrome monitor, add --monochrome.
+
+ROGUE.DOC, and the / command (what is this?), use the letters; on the
+DOS screen they are:
+
+    @  you: a smiley              *  gold: a sun
+    .  floor: a small dot         :  food: a club
+    #  passage: a shaded block    )  weapon: an up arrow
+    +  door: a double cross       ]  armour: a dark square
+    -  |  walls: double lines     ?  scroll: a note
+    %  stairs: three bars         !  potion: an upside-down !
+    ^  trap: a diamond            =  ring: a circle
+    A-Z  monsters, as letters     /  staff or wand: a tau
+                                  ,  the Amulet of Yendor: a female sign
 
 ROGUE.DOC tells how to play. Type ? in the game for the commands, and
 Q to quit; S saves the game and ends the program. The cursor keys and
@@ -57,6 +80,9 @@ What is different from Rogue 5.4.4 on Unix
 
 The game is the same. What a Unix terminal did, DOS does its own way:
 
+- The map is in the PC's symbols and colours, unless you ask for
+  --presentation=unix (above). Messages and the inventory are Rogue's
+  own text either way.
 - The save file is ROGUE.SAV, not rogue.save in your home directory,
   and the score file is ROGUE.SCR, beside ROGUE.EXE.
 - There is no lock on the score file, as DOS runs one program at a time.

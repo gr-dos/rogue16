@@ -10,6 +10,9 @@
  *                              (a block) at row 3, column 5
  *   VIDEO info                 print the mode, columns, lines, active
  *                              page, and the cursor's shape and place
+ *   VIDEO cursor HEX           set the cursor's shape: start line in
+ *                              the high byte, end in the low (2000:
+ *                              hidden)
  *
  * Copyright (C) 2026 Graham Ollis.  MIT license: see LICENSE.
  */
@@ -100,9 +103,18 @@ main(int argc, char **argv)
         set(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]));
     else if (argc == 2 && strcmp(argv[1], "info") == 0)
         info();
+    else if (argc == 3 && strcmp(argv[1], "cursor") == 0)
+    {
+        union REGS r;
+
+        r.h.ah = 0x01;
+        r.x.cx = (unsigned) strtol(argv[2], NULL, 16);
+        int86(0x10, &r, &r);
+    }
     else
     {
-        fputs("usage: VIDEO set MODE ROWS PAGE | VIDEO info\n", stderr);
+        fputs("usage: VIDEO set MODE ROWS PAGE | VIDEO info | VIDEO cursor HEX\n",
+              stderr);
         return 2;
     }
     return 0;
