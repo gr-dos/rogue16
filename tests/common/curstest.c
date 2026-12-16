@@ -40,7 +40,7 @@ static void check(int ok, const char *what);
 
 /*
  * savedir(GRSAVE, PROGDIR) gives WANT, with a GRSAVE part of N
- * characters; or, with N 0, leaves the directory as it was.
+ * characters; or, with N 0 or less, leaves the directory as it was.
  */
 static int
 sd(const char *grsave, const char *progdir, const char *want, int n)
@@ -48,7 +48,7 @@ sd(const char *grsave, const char *progdir, const char *want, int n)
     char dir[SAVEDIR_MAX] = "(as it was)";
 
     return savedir(grsave, progdir, dir) == n &&
-           strcmp(dir, n ? want : "(as it was)") == 0;
+           strcmp(dir, n > 0 ? want : "(as it was)") == 0;
 }
 
 static void
@@ -65,13 +65,14 @@ savedirs(void)
           "GRSAVE: named after the program's directory");
     check(sd(NULL, g, "", 0) && sd("", g, "", 0) && sd("   ", g, "", 0),
           "GRSAVE unset, empty or spaces: not used");
-    check(sd("D:\\SAVES", "C:\\", "", 0) && sd("D:\\SAVES", "", "", 0),
-          "GRSAVE: not used for a root, or no directory");
+    check(sd("D:\\SAVES", "C:\\", "", SAVEDIR_ROOT) &&
+          sd("D:\\SAVES", "", "", SAVEDIR_ROOT) && sd("", "C:\\", "", 0),
+          "GRSAVE set, but a root or no directory: an error");
     check(sd("D:\\SAVES\\ABCDEFGHIJKLMNOPQRSTUVWXYZ\\ABCDEFGHIJKLMNOPQRSTUV", g,
              "D:\\SAVES\\ABCDEFGHIJKLMNOPQRSTUVWXYZ\\ABCDEFGHIJKLMNOPQRSTUV\\ROGUE16\\", 59),
           "GRSAVE: the longest that fits, 79 with an 8.3 name");
-    check(sd("D:\\SAVES\\ABCDEFGHIJKLMNOPQRSTUVWXYZ\\ABCDEFGHIJKLMNOPQRSTUVW", g, "", 0),
-          "GRSAVE: one more is too long, not used");
+    check(sd("D:\\SAVES\\ABCDEFGHIJKLMNOPQRSTUVWXYZ\\ABCDEFGHIJKLMNOPQRSTUVW", g, "", SAVEDIR_LONG),
+          "GRSAVE: one more is too long, an error");
     check(savedir_bare("MINE.SAV") && !savedir_bare("A:MINE.SAV") &&
           !savedir_bare("\\MINE.SAV") && !savedir_bare(".\\MINE.SAV") &&
           !savedir_bare("SAVES/MINE.SAV") && !savedir_bare(""),

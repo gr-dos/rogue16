@@ -7,7 +7,8 @@
  * of it named after its own: C:\GAMES\ROGUE16\ROGUE.EXE saves in
  * D:\SAVES\ROGUE16 with GRSAVE=D:\SAVES (gr-dos's docs/games.md; z16
  * does the same).  Spaces around GRSAVE are ignored, and it may end in
- * a backslash.  src/mddos.c uses it.
+ * a backslash.  Set but not usable, it is an error, never a reason to
+ * save beside the game after all.  src/mddos.c uses it.
  *
  * Copyright (C) 2026 Graham Ollis.  MIT license: see LICENSE.
  */
@@ -30,14 +31,16 @@ savedir(const char *grsave, const char *progdir, char *dir)
         continue;
     /* The program's directory's name: progdir ends in its separator. */
     n = strlen(progdir);
-    if (g == 0 || n < 2 || SEP(progdir[n - 2]))
+    if (g == 0)
         return 0;
+    if (n < 2 || SEP(progdir[n - 2]))
+        return SAVEDIR_ROOT;
     for (name = progdir + n - 1; name > progdir && !SEP(name[-1]); name--)
         continue;
     n = progdir + n - 1 - name;
     end = g + !SEP(grsave[g - 1]);      /* GRSAVE and its backslash */
     if (end + n + 1 + 12 > SAVEDIR_MAX - 1)
-        return 0;
+        return SAVEDIR_LONG;
     memcpy(dir, grsave, g);
     dir[g] = '\\';
     memcpy(dir + end, name, n);

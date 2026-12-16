@@ -5,27 +5,48 @@ file option, or given to restore (ROGUE MINE.SAV, or -r with the file
 option's), goes through md_savename, which gives its place in the
 directory saves go in when GR-DOS's GRSAVE is set (src/mddos.c), in a
 buffer of its own: restore reads file_name back from the save, so the
-file it opened and deletes is kept apart, as upstream keeps it. Without
-GRSAVE every name is used as it is, as before.
+file it opened and deletes is kept apart, as upstream keeps it. A name
+that would pass DOS's 79 characters there is refused, never saved or
+looked for anywhere else: the save says so and the game goes on; the
+restore says so and ends. Without GRSAVE every name is used as it is,
+as before.
 
 diff --git a/save.c b/save.c
-index f62393e..d67ecef 100644
+index f62393e..46c24a9 100644
 --- a/save.c
 +++ b/save.c
-@@ -160,6 +160,8 @@ quit_it:
+@@ -115,6 +115,7 @@ save_game()
+     int c;
+     auto char buf[MAXSTR];
+     char old_name[MAXSTR];	/* rogue16: on the stack, not in DGROUP */
++    char *p;			/* rogue16: md_savename's */
+ 
+     /*
+      * get file name
+@@ -160,6 +161,13 @@ quit_it:
  	}
  	mpos = 0;
  gotfile:
-+	strcpy(old_name, md_savename(buf));	/* rogue16: a bare name in */
-+	strcpy(buf, old_name);			/* GRSAVE's directory */
++	if ((p = md_savename(buf)) == NULL)	/* rogue16: a bare name in */
++	{					/* GRSAVE's directory */
++	    msg("Could not save the game in %s: the name is too long", buf);
++	    return;
++	}
++	strcpy(old_name, p);
++	strcpy(buf, old_name);
  	/*
  	 * test to see if the file exists
  	 */
-@@ -311,6 +313,7 @@ restore(char *file, char **envp)
+@@ -311,6 +319,12 @@ restore(char *file, char **envp)
  
      if (strcmp(file, "-r") == 0)
  	file = file_name;
-+    file = md_savename(file);	/* rogue16: a bare name in GRSAVE's */
++    if (md_savename(file) == NULL)	/* rogue16: a bare name in GRSAVE's */
++    {
++	printf("%s: the name is too long for GRSAVE's directory\n", file);
++	return FALSE;
++    }
++    file = md_savename(file);
  
  	md_tstphold();
  

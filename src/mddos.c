@@ -7,6 +7,7 @@
  * Copyright (C) 2026 Graham Ollis.  MIT license: see LICENSE.
  */
 #include <stdlib.h>
+#include <errno.h>
 #include <string.h>
 #include <stdio.h>
 #include <signal.h>
@@ -148,45 +149,80 @@ md_getusername(void)
  * the directory ROGUE.EXE was run from, not the current one, with a
  * backslash at its end (progdir.c); or, if GRSAVE is set, GRSAVE's
  * directory named after it (savedir.c).  Upstream's DOS build uses HOME.
+ *
+ * main asks for it first, before the screen is set up.  GRSAVE set but
+ * of no use ends the program there, with what is wrong and what to do:
+ * saves and scores never go beside ROGUE.EXE instead, which on GR-DOS
+ * is on a C: that every update reformats.  So GRSAVE's directory, and
+ * the one in it named after ROGUE.EXE's, are made then if they are
+ * missing, and the score file opened in it for writing: a drive that
+ * is not there, a write-protected disk, a file in the way or a missing
+ * directory above GRSAVE's is found before the game starts.
  */
 static char sdir[SAVEDIR_MAX];
-static int sgrsave = -1;               /* sdir's GRSAVE part; 0: not used */
+static int sgrsave = 1 - SAVEDIR_MAX;  /* sdir's GRSAVE part, or not yet */
+
+static void
+nogrsave(const char *why, const char *more)
+{
+    printf("rogue: GRSAVE=%s: %s%s\n"
+           "Set GRSAVE to a directory that can be written, or clear it"
+           " (SET GRSAVE=).\n", getenv("GRSAVE"), why, more);
+    exit(1);
+}
+
+static void
+makesavedir(void)
+{
+    char path[SAVEDIR_MAX + 9];
+    int n = strlen(sdir);
+    FILE *f;
+
+    strcpy(path, sdir);
+    if (path[sgrsave - 1] != ':' && (sgrsave < 2 || path[sgrsave - 2] != ':'))
+    {
+        path[sgrsave - 1] = '\0';         /* GRSAVE, if not a drive or its root */
+        mkdir(path);
+        path[sgrsave - 1] = '\\';
+    }
+    path[n - 1] = '\0';
+    mkdir(path);
+    strcpy(path, sdir);
+    strcat(path, "ROGUE.SCR");
+    if ((f = fopen(path, "ab")) == NULL)
+    {
+        path[n - 1] = '\0';
+        printf("rogue: cannot write in %s: %s\n", path, strerror(errno));
+        nogrsave("its directory cannot be used", "");
+    }
+    fclose(f);
+}
 
 char *
 md_gethomedir(void)
 {
-    if (sgrsave < 0)
+    if (sgrsave == 1 - SAVEDIR_MAX)
+    {
         sgrsave = savedir(getenv("GRSAVE"), progdir(), sdir);
-    return sgrsave ? sdir : progdir();
+        if (sgrsave == SAVEDIR_ROOT)
+            nogrsave("ROGUE.EXE is in a root directory, or DOS does not say",
+                     " where: its save directory has no name");
+        else if (sgrsave == SAVEDIR_LONG)
+            nogrsave("too long: with ROGUE.EXE's directory and an 8.3 name",
+                     " it passes DOS's 79 characters");
+        else if (sgrsave > 0)
+            makesavedir();
+    }
+    return sgrsave > 0 ? sdir : progdir();
 }
 
-/*
- * The score file, ROGUE.SCR, in the same directory (config.h).  Rogue
- * opens it, or creates it, at the start of every game, so GRSAVE's
- * directory, and the one in it named after Rogue's, are created here
- * when they are missing.  A failure is Rogue's to report, when the
- * score file cannot be opened.
- */
+/* The score file, ROGUE.SCR, in the same directory (config.h). */
 char *
 md_scorefile(void)
 {
     static char path[SAVEDIR_MAX + 9];
-    char *home = md_gethomedir();
-    int n = strlen(home);
 
-    if (sgrsave)
-    {
-        strcpy(path, home);
-        if (path[sgrsave - 1] != ':' && (sgrsave < 2 || path[sgrsave - 2] != ':'))
-        {
-            path[sgrsave - 1] = '\0';     /* GRSAVE, if not a drive or its root */
-            mkdir(path);
-            path[sgrsave - 1] = '\\';
-        }
-        path[n - 1] = '\0';
-        mkdir(path);
-    }
-    strcpy(path, home);
+    strcpy(path, md_gethomedir());
     strcat(path, "ROGUE.SCR");
     return path;
 }
@@ -195,17 +231,19 @@ md_scorefile(void)
  * A save's name with no drive or directory (MINE.SAV), typed, set by
  * the file option or given to restore, is in GRSAVE's directory too, if
  * there is one: the name there, in a buffer of its own, which the next
- * call replaces.  Any other name is returned as it is.  Not file_name
- * itself, which restore reads back from the save, as upstream does.
+ * call replaces; or NULL if that would pass DOS's 79 characters.  Any
+ * other name is returned as it is.  Not file_name itself, which restore
+ * reads back from the save, as upstream does.
  */
 char *
 md_savename(char *name)
 {
-    static char path[SAVEDIR_MAX + 13];
+    static char path[SAVEDIR_MAX];
 
-    if (md_gethomedir() != sdir || !savedir_bare(name) ||
-        strlen(sdir) + strlen(name) >= sizeof path)
+    if (md_gethomedir() != sdir || !savedir_bare(name))
         return name;
+    if (strlen(sdir) + strlen(name) >= sizeof path)
+        return NULL;
     strcpy(path, sdir);
     strcat(path, name);
     return path;
