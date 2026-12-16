@@ -25,10 +25,7 @@
 
 static const char usage[] =
     "usage: ROGUE [--presentation=dos|unix] [--monochrome] [-r|-s|SAVEFILE]\n"
-    "  -r: the saved game; -s: the scores; SAVEFILE: the game saved in it\n"
-    "  --presentation=dos: PC symbols and colours (the default)\n"
-    "  --presentation=unix: Rogue 5.4.4's ASCII\n"
-    "  --monochrome: no colours, for a CGA's or EGA's mono monitor\n";
+    "dos: PC symbols, colours (default); unix: Rogue 5.4.4's ASCII\n";
 
 /* Whether a and b are the same, but for the case of letters. */
 static int

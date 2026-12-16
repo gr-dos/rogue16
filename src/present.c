@@ -26,6 +26,7 @@
  *
  * Copyright (C) 2026 Graham Ollis.  MIT license: see LICENSE.
  */
+#include <string.h>
 #include "curses.h"
 #include "plat.h"
 #include "present.h"
@@ -47,6 +48,23 @@ int present_mono = 0;
 #define LGREEN   0x0a
 #define YELLOW   0x0e
 #define STAIRS   0xa0           /* black on green, blinking */
+
+/*
+ * The map symbols the DOS presentation remaps ('-' is hwall's), with
+ * the byte and attribute of each; anything else (monsters, magic,
+ * blanks) is shown as it is.
+ */
+static const char symbols[] = "@.#+|%^*:)]?!=/,";
+static const unsigned char bytes[] = {
+    0x01, 0xfa, 0xb1, 0xce, 0xba, 0xf0,         /* hero floor passage door | stairs */
+    0x04, 0x0f, 0x05, 0x18, 0x08, 0x0d,         /* trap gold food weapon armour scroll */
+    0xad, 0x09, 0xe7, 0x0c                      /* potion ring stick amulet */
+};
+static const unsigned char attrs[] = {
+    YELLOW, LGREEN, PLAT_NORMAL, BROWN, BROWN, STAIRS,
+    MAGENTA, YELLOW, RED, LBLUE, LBLUE, LBLUE,
+    LBLUE, LBLUE, LBLUE, LBLUE
+};
 
 /* The cell of curscr at y,x; a blank outside the screen. */
 static chtype
@@ -112,32 +130,22 @@ put(int y, int x)
     chtype c = at(y, x);
     int ch = (int) (c & A_CHARTEXT), attr = PLAT_NORMAL;
     int colour;
+    const char *p;
 
     if (present_mode == PRESENT_DOS)
     {
         colour = plat_colour() && !present_mono;
         if (present_map_line(y) && (c & A_GLYPH))
         {
-            switch (ch)
+            if (ch == '-')
             {
-            case '@': ch = 0x01; attr = YELLOW; break;      /* the hero */
-            case '.': ch = 0xfa; attr = LGREEN; break;      /* floor */
-            case '#': ch = 0xb1; break;                     /* passage */
-            case '+': ch = 0xce; attr = BROWN; break;       /* door */
-            case '-': ch = hwall(y, x); attr = BROWN; break;
-            case '|': ch = 0xba; attr = BROWN; break;
-            case '%': ch = 0xf0; attr = STAIRS; break;
-            case '^': ch = 0x04; attr = MAGENTA; break;     /* trap */
-            case '*': ch = 0x0f; attr = YELLOW; break;      /* gold */
-            case ':': ch = 0x05; attr = RED; break;         /* food */
-            case ')': ch = 0x18; attr = LBLUE; break;       /* weapon */
-            case ']': ch = 0x08; attr = LBLUE; break;       /* armour */
-            case '?': ch = 0x0d; attr = LBLUE; break;       /* scroll */
-            case '!': ch = 0xad; attr = LBLUE; break;       /* potion */
-            case '=': ch = 0x09; attr = LBLUE; break;       /* ring */
-            case '/': ch = 0xe7; attr = LBLUE; break;       /* stick */
-            case ',': ch = 0x0c; attr = LBLUE; break;       /* amulet */
-            default: break;     /* monsters, magic ($), blanks: as they are */
+                ch = hwall(y, x);
+                attr = BROWN;
+            }
+            else if ((p = strchr(symbols, ch)) != NULL && ch != '\0')
+            {
+                ch = bytes[p - symbols];
+                attr = attrs[p - symbols];
             }
         }
         else if (y == LINES - 2 && (c & (A_GLYPH | A_SCREEN)))
