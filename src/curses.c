@@ -257,11 +257,23 @@ addch_kind(WINDOW *win, chtype ch, chtype kind)
     }
 }
 
+/*
+ * A single character in a window the size of the screen is a map symbol
+ * on the map's lines; elsewhere it is text, as waddstr's (A_SCREEN in
+ * stdscr).  So where a character goes, not only how, says what it is,
+ * and rs_read_window, which puts every saved cell back with waddch,
+ * gives each the kind it had: only Rogue's map is on the map's lines
+ * whenever it can save.
+ */
 int
 waddch(WINDOW *win, chtype ch)
 {
-    return addch_kind(win, ch,
-        (win->_maxy == LINES && win->_maxx == COLS) ? A_GLYPH : 0);
+    chtype kind = win == stdscr ? A_SCREEN : 0;
+
+    if (win->_maxy == LINES && win->_maxx == COLS
+        && present_map_line(win->_cury))
+        kind = A_GLYPH;
+    return addch_kind(win, ch, kind);
 }
 
 int

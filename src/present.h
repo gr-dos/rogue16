@@ -23,6 +23,9 @@ extern int present_mode;
  */
 void present_paint(int y, int x);
 
+/* Whether line y of the screen is one of the map's, 1 to LINES - 3. */
+int present_map_line(int y);
+
 /*
  * The cursor's visibility when curses starts (curs_set): 1, seen, in
  * the Unix presentation, as on Rogue's terminal; 0 in the DOS one, as

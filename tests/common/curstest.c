@@ -250,6 +250,107 @@ present(void)
     refresh();
 }
 
+static int snap[2][PLAT_LINES][PLAT_COLS], snapattr[2][PLAT_LINES][PLAT_COLS];
+
+/* Repaint the whole screen in a presentation, and keep what it shows. */
+static void
+paint_as(int mode, int keep)
+{
+    present_mode = mode;
+    clearok(curscr, TRUE);
+    refresh();
+    memcpy(snap[keep], screen, sizeof screen);
+    memcpy(snapattr[keep], attrs, sizeof attrs);
+}
+
+/* Whether the screen shows what snapshot keep held; says where not. */
+static int
+same_as(int keep)
+{
+    int y, x;
+
+    for (y = 0; y < LINES; y++)
+        for (x = 0; x < COLS; x++)
+            if (screen[y][x] != snap[keep][y][x]
+                || attrs[y][x] != snapattr[keep][y][x])
+            {
+                printf("# %d,%d shows %02X %02X, not %02X %02X\n", y, x,
+                       screen[y][x], attrs[y][x], snap[keep][y][x],
+                       snapattr[keep][y][x]);
+                return 0;
+            }
+    return 1;
+}
+
+/*
+ * A save and restore of stdscr as Rogue's state.c makes them: each cell
+ * written as winch gives it, and read back with mvwaddch.  The screen
+ * after must be the one before, byte and attribute, in each
+ * presentation, saved in one and restored in the other: the map's
+ * symbols, the corners, standout, and text with map punctuation in it.
+ */
+static void
+restore(void)
+{
+    static chtype saved[PLAT_LINES][PLAT_COLS];
+    int y, x, mode, m;
+
+    present_mode = PRESENT_DOS;
+    colour = 1;
+    clear();
+    mvaddstr(0, 0, "You hit it: @ - | + # ] ) ! ? = / ,--More--");
+    move(2, 10);
+    for (x = 0; x < 5; x++)
+        addch('-');
+    mvaddch(3, 10, '|'); addch('.'); addch('@'); addch(':'); addch('|');
+    move(4, 10);
+    for (x = 0; x < 5; x++)
+        addch(x == 2 ? '+' : '-');
+    mvaddch(5, 12, '#');
+    standout();
+    mvaddch(3, 13, 'K');
+    standend();
+    mvprintw(LINES - 2, 0, "Level: 1  Gold: 0    Hp: 12(12)  Str: 16(16)");
+    for (mode = PRESENT_UNIX; mode <= PRESENT_DOS; mode++)
+        for (colour = 1; colour >= 0; colour--)
+        {
+            paint_as(PRESENT_UNIX, 0);
+            paint_as(PRESENT_DOS, 1);
+            present_mode = mode;        /* saved in this presentation */
+            for (y = 0; y < LINES; y++)
+                for (x = 0; x < COLS; x++)
+                    saved[y][x] = mvwinch(stdscr, y, x);
+            clear();
+            refresh();
+            for (y = 0; y < LINES; y++)
+                for (x = 0; x < COLS; x++)
+                    mvwaddch(stdscr, y, x, saved[y][x]);
+            clearok(stdscr, TRUE);
+            for (m = PRESENT_UNIX; m <= PRESENT_DOS; m++)
+            {
+                char what[96];
+
+                present_mode = m;       /* restored in this one */
+                clearok(curscr, TRUE);
+                refresh();
+                sprintf(what, "saved in %s, restored in %s%s: the same screen",
+                        mode == PRESENT_DOS ? "dos" : "unix",
+                        m == PRESENT_DOS ? "dos" : "unix",
+                        colour ? "" : ", monochrome");
+                check(same_as(m == PRESENT_DOS), what);
+            }
+        }
+    check(stdscr->_y[0][12] == ('@' | A_SCREEN)
+          && stdscr->_y[LINES - 2][27] == ('(' | A_SCREEN)
+          && stdscr->_y[3][12] == ('@' | A_GLYPH)
+          && stdscr->_y[3][13] == ('K' | A_STANDOUT | A_GLYPH),
+          "restored: text is text and the map is symbols, as before");
+    present_mode = PRESENT_DOS;
+    colour = 1;
+    clear();
+    refresh();
+}
+
 /* The cursor: hidden in the DOS presentation but while text is typed. */
 static void
 cursor(void)
@@ -327,6 +428,7 @@ main(void)
 
     kinds();
     present();
+    restore();
     cursor();
     endwin();
     printf("curstest: %d passed, %d failed\n", passed, failed);

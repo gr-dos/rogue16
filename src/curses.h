@@ -33,9 +33,10 @@ typedef unsigned short chtype;
  * rogue16: what wrote a cell, for the presentation (src/present.c).
  * winch leaves these out, so Rogue never sees them; they are not saved.
  *   A_GLYPH   one character added by waddch to a window the size of the
- *             screen (stdscr, Rogue's hw): a map symbol
- *   A_SCREEN  text added to stdscr by waddstr or printw: messages, the
- *             status line, the tombstone
+ *             screen (stdscr, Rogue's hw), on the map's lines
+ *             (present_map_line): a map symbol
+ *   A_SCREEN  other text in stdscr: what waddstr or printw add (messages,
+ *             the status line, the tombstone), and waddch off the map
  * A cell with neither is text in another window, or a blank.
  */
 #define A_GLYPH  0x0200U

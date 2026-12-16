@@ -55,8 +55,8 @@ at(int y, int x)
     return curscr->_y[y][x];
 }
 
-static int
-is_map_line(int y)
+int
+present_map_line(int y)
 {
     return y >= 1 && y <= LINES - 3;
 }
@@ -114,7 +114,7 @@ put(int y, int x)
     if (present_mode == PRESENT_DOS)
     {
         colour = plat_colour();
-        if (is_map_line(y) && (c & A_GLYPH))
+        if (present_map_line(y) && (c & A_GLYPH))
         {
             switch (ch)
             {
@@ -143,6 +143,8 @@ put(int y, int x)
         if (!colour)
             attr = PLAT_NORMAL;
     }
+    if (ch == ' ')
+        attr = PLAT_NORMAL;     /* a blank looks the same in any colour */
     if (c & A_STANDOUT)
         attr = PLAT_STANDOUT;
     plat_put(y, x, ch, attr);
@@ -158,15 +160,15 @@ void
 present_paint(int y, int x)
 {
     put(y, x);
-    if (present_mode == PRESENT_DOS && is_map_line(y))
+    if (present_mode == PRESENT_DOS && present_map_line(y))
     {
         if (glyph(at(y, x - 1)) == '-')
             put(y, x - 1);
         if (glyph(at(y, x + 1)) == '-')
             put(y, x + 1);
-        if (is_map_line(y - 1) && glyph(at(y - 1, x)) == '-')
+        if (present_map_line(y - 1) && glyph(at(y - 1, x)) == '-')
             put(y - 1, x);
-        if (is_map_line(y + 1) && glyph(at(y + 1, x)) == '-')
+        if (present_map_line(y + 1) && glyph(at(y + 1, x)) == '-')
             put(y + 1, x);
     }
 }
