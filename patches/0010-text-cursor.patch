@@ -1,0 +1,26 @@
+Text input: the cursor is shown while get_str reads a line
+
+curs_set(1) on the way in, and the visibility it had on the way out, so
+that a presentation that hides the cursor (rogue16's DOS one) shows it
+where the typed text goes.
+
+diff --git a/options.c b/options.c
+index 4645586..a2a1217 100644
+--- a/options.c
++++ b/options.c
+@@ -255,6 +255,7 @@ get_str(void *vopt, WINDOW *win)
+     int i;
+     signed char c;
+     static char buf[MAXSTR];
++    int vis = curs_set(1);	/* rogue16: the cursor shows where text goes */
+ 
+     getyx(win, oy, ox);
+     wrefresh(win);
+@@ -306,6 +307,7 @@ get_str(void *vopt, WINDOW *win)
+     if (sp > buf)	/* only change option if something has been typed */
+ 	strucpy(opt, buf, (int) strlen(buf));
+     mvwprintw(win, oy, ox, "%s\n", opt);
++    curs_set(vis);
+     wrefresh(win);
+     if (win == stdscr)
+ 	mpos += (int)(sp - buf);

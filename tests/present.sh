@@ -13,6 +13,8 @@
 #   DOS, monochrome (mda, hercules): the same bytes, all 07h (no
 #     attribute line in the log, which only 07h and 70h leave out).
 #   Unix, on each: @ on the map, no 01h anywhere, only 07h and 70h.
+#   The cursor: in DOS, hidden on the map; in both, shown where a file
+#     name is typed (S, n); in Unix, never hidden.
 #
 #   tests/present.sh ROGUET.EXE
 #
@@ -50,19 +52,30 @@ check() {
       else if (at(fr, fc) != a)
         print what " is " at(fr, fc) ", not " a
     }
-    /^=== / { n++; row = 0; next }
+    /^=== / {
+      n++; row = 0
+      if (n == 1) firsthidden = / hidden$/
+      if (/ hidden$/) anyhidden = 1
+      prevhidden = / hidden$/
+      next
+    }
+    row < 25 && /^[Ff]ile name:/ && !called { called = 1; callhidden = prevhidden }
     n == 1 && row < 25 { line[row++] = $0; next }
     n == 1 && /^attr / { attr[$2 + 0] = $3 }
     n == 2 && row < 25 { inv = inv $0 "\n"; row++ }
     /^attr / { anyattr = 1 }
     END {
+      expect(called, "no file name prompt")
+      expect(!callhidden, "the cursor is hidden at the file name prompt")
       if (want == "unix") {
+        expect(!anyhidden, "the cursor is hidden")
         expect(find("@"), "no @ on the map")
         expect(!find("\001"), "a 01h on the map")
         expect(!anyattr, "an attribute other than 07h or 70h")
         exit
       }
       colour = want == "colour"
+      expect(firsthidden, "the cursor is shown on the map")
       expect(!find("@"), "an @ on the map")
       cell("\001", "hero (01h)", colour ? "0E" : "07")
       cell("\372", "floor (FAh)", colour ? "0A" : "07")
@@ -76,7 +89,9 @@ check() {
     }'
 }
 
-printf 'i \\s\\e Q y \\r\n' > "$work/KEYS.TXT"
+# the inventory; save, not to ROGUE.SAV (S n), which asks for a file
+# name, and Escape out of it; quit
+printf 'i \\s\\e S n \\e Q y \\r\n' > "$work/KEYS.TXT"
 for machine in cga ega vgaonly mda hercules; do
   d=$work/$machine
   mkdir -p "$d"
