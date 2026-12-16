@@ -118,9 +118,33 @@ verdict() {
   fi
 }
 
+# cursor LOG WANT: a play started with the cursor hidden: shown at the
+# save's File name prompt; on the first screen hidden (WANT=dos) or
+# shown (WANT=unix). Prints a line for each failed check.
+cursor() {
+  tr -d '\r' < "$1" | awk -v want="$2" '
+    /^=== / {
+      n++
+      h = / hidden$/
+      if (n == 1) first = h
+      prev = h
+      next
+    }
+    /^[Ff]ile name:/ && !called { called = 1; callhidden = prev }
+    END {
+      if (!n) { print "no screens"; exit }
+      if (want == "dos" && !first) print "the cursor is shown on the map"
+      if (want == "unix" && first) print "the cursor is hidden on the map"
+      if (!called) print "no file name prompt"
+      else if (callhidden) print "the cursor is hidden at the file name prompt"
+    }'
+}
+
 # Walk a step and save (S, y: to C:\ROGUE.SAV); restored, quit.
 printf 'h j S y\n' > "$work/SAVE.TXT"
 printf '\\e Q y \\r\n' > "$work/REST.TXT"
+# a file name prompt (S, n), Escape, quit
+printf 'S n \\e Q y \\r\n' > "$work/HIDE.TXT"
 U=--presentation=unix
 
 # machine: the plays besides the default and Unix ones: mono (also
@@ -141,12 +165,24 @@ echo "$cases" | while read -r machine extra; do
   mkdir -p "$d"
   cp "$roguet" "$d/ROGUET.EXE"
   cp "$video" "$d/VIDEO.EXE"
-  cp "$work/KEYS.TXT" "$work/SAVE.TXT" "$work/REST.TXT" "$d/"
+  cp "$work/KEYS.TXT" "$work/SAVE.TXT" "$work/REST.TXT" "$work/HIDE.TXT" "$d/"
   {
     printf '@echo off\r\nset ROGUEOPTS=name=Tester\r\nset ROGUE16_KEYS=KEYS.TXT\r\n'
     printf 'set ROGUE16_TIME=1782940000\r\nset ROGUE16_PID=100\r\n'
     printf 'set ROGUE16_LOG=LDOS.TXT\r\nROGUET <NUL >ODOS.TXT\r\n'
     printf 'set ROGUE16_LOG=LUNIX.TXT\r\nROGUET %s <NUL >OUNIX.TXT\r\n' $U
+    # started with the cursor hidden: 2000h, and 0F00h (start past end)
+    printf 'set ROGUE16_KEYS=HIDE.TXT\r\n'
+    for h in 'HD:2000:' "HU:2000:$U" 'HF:0F00:'; do
+      set -- $(echo "$h" | tr ':' ' ')
+      printf 'VIDEO cursor %s\r\nVIDEO info >B%s.TXT\r\n' $2 $1
+      printf 'set ROGUE16_LOG=L%s.TXT\r\nROGUET %s <NUL >NUL\r\n' $1 "${3:-}"
+      printf 'VIDEO info >A%s.TXT\r\n' $1
+    done
+    # then the usual cursor again (the BIOS's: 14-line cells on mda and
+    # hercules, 8 on the others)
+    case $machine in mda|hercules) usual=0B0C ;; *) usual=0607 ;; esac
+    printf 'VIDEO cursor %s\r\nset ROGUE16_KEYS=KEYS.TXT\r\n' $usual
     case " $extra " in *" mono "*)
       printf 'set ROGUE16_LOG=LMONO.TXT\r\nROGUET --monochrome <NUL >OMONO.TXT\r\n' ;;
     esac
@@ -184,6 +220,19 @@ echo "$cases" | while read -r machine extra; do
     else
       verdict "$name" "$(check "$log" "${p#*:}")"
     fi
+  done
+  for h in HD:dos HU:unix HF:dos; do
+    k=${h%%:*}
+    name="$machine started with the cursor hidden ($k, ${h#*:})"
+    out=$(cursor "$d/L$k.TXT" "${h#*:}" 2>/dev/null)
+    [ -f "$d/L$k.TXT" ] || out="no log"
+    b=$(tr -d '\r' < "$d/B$k.TXT" 2>/dev/null) a=$(tr -d '\r' < "$d/A$k.TXT" 2>/dev/null)
+    b=${b% at *} a=${a% at *}
+    if [ -z "$b" ] || [ "$a" != "$b" ]; then
+      out="${out:+$out
+}the shape is not set back: before '$b', after '$a'"
+    fi
+    verdict "$name" "$out"
   done
   case " $extra " in *" saves "*)
     # each restored screen is its presentation's screen before the save
