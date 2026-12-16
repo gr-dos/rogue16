@@ -1,6 +1,8 @@
 # rogue16's own options (src/cmdline.c), which upstream does not have:
 # the usage, a presentation that is not one, the value in capitals with
-# -s after it, /? anywhere on the line, and --monochrome.
+# -s after it, /? anywhere on the line, and --monochrome; and the value
+# as the next argument, as ROGUE.BAT passes it on DOS, which splits a
+# batch file's arguments at = (issue #10): good, bad and missing.
 noupstream
 play --help
 expect 0
@@ -12,3 +14,9 @@ play -s /?
 expect 0
 play --monochrome -s
 expect 0
+play --presentation unix -s
+expect 0
+play --presentation ega
+expect 1 rogue: no presentation 'ega'
+play --presentation
+expect 1 rogue: --presentation needs a value

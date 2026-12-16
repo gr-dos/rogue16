@@ -2,7 +2,8 @@
 # tests/present.sh - the presentations on each display adapter
 # (docs/PRESENTATION.md): ROGUET.EXE plays the walk game's first keys
 # with no option, which must be the DOS presentation, and with
-# --presentation=unix, and the screens it logs (as video memory held
+# --presentation=unix (on cga also --presentation unix, as ROGUE.BAT
+# passes it on DOS: issue #10), and the screens it logs (as video memory held
 # them, tests/README.md) are checked, byte and attribute:
 #
 #   DOS, colour (cga, ega, vgaonly): on the first screen the hero is
@@ -149,9 +150,10 @@ U=--presentation=unix
 
 # machine: the plays besides the default and Unix ones: mono (also
 # --monochrome, expected monochrome), bw (also mode 2, VIDEO.EXE),
-# saves (the saves across the presentations)
+# saves (the saves across the presentations), split (also
+# --presentation unix, as two arguments, expected Unix)
 cases='
-cga mono bw saves
+cga mono bw saves split
 ega mono saves
 vgaonly mono saves
 mcga mono
@@ -197,6 +199,9 @@ echo "$cases" | while read -r machine extra; do
         printf 'ROGUET %s -r <NUL >NUL\r\n' "${p#*:}"
       done ;;
     esac
+    case " $extra " in *" split "*)
+      printf 'set ROGUE16_KEYS=KEYS.TXT\r\nset ROGUE16_LOG=LSPLIT.TXT\r\nROGUET --presentation unix <NUL >OSPLIT.TXT\r\n' ;;
+    esac
     case " $extra " in *" bw "*)
       printf 'set ROGUE16_KEYS=KEYS.TXT\r\nVIDEO set 2 25 0\r\n'
       printf 'set ROGUE16_LOG=LBW.TXT\r\nROGUET <NUL >OBW.TXT\r\n' ;;
@@ -212,6 +217,7 @@ echo "$cases" | while read -r machine extra; do
   plays="DOS:$want UNIX:unix"
   case " $extra " in *" mono "*) plays="$plays MONO:mono" ;; esac
   case " $extra " in *" bw "*) plays="$plays BW:mono" ;; esac
+  case " $extra " in *" split "*) plays="$plays SPLIT:unix" ;; esac
   for p in $plays; do
     log=$d/L${p%%:*}.TXT
     name="$machine ${p%%:*} (${p#*:})"
