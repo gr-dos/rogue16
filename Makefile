@@ -22,7 +22,8 @@
 # libkitchen16 and no other runtime, with the Open Watcom snapshot libc16
 # pins; make fetches all three (scripts/fetch-libc16,
 # scripts/fetch-libkitchen16). Needs make, curl, unzip, xz, patch,
-# sha256sum and zip; the tests need dosbox-x and gcc with -m32.
+# sha256sum and zip; the tests need dosbox-x, gcc with -m32, and
+# dosfstools and mtools (tests/badsave.sh's floppy image).
 
 VERSION     := $(shell cat VERSION)
 

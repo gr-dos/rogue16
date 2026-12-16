@@ -65,11 +65,13 @@ jobs:
 
       # make fetches the pinned libc16 and libkitchen16 releases and the
       # Open Watcom snapshot libc16 names.
-      - name: Install DOSBox-X, patch, zip and gcc-multilib
+      # dosfstools and mtools: tests/badsave.sh's full floppy image, as
+      # in ci.yml (make test needs the same packages in both).
+      - name: Install DOSBox-X, patch, zip, gcc-multilib, dosfstools and mtools
         if: steps.plan.outputs.action == 'publish'
         run: |
           sudo apt-get update
-          sudo apt-get install -y dosbox-x patch zip gcc-multilib
+          sudo apt-get install -y dosbox-x patch zip gcc-multilib dosfstools mtools
 
       - name: Build and test
         if: steps.plan.outputs.action == 'publish'
