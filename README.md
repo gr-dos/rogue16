@@ -58,8 +58,9 @@ save made in either restores in the other
 ## Building
 
 On Linux, with GNU make, `curl`, `unzip`, `xz`, `patch`, `sha256sum`,
-`zip` and Perl 5.36 or later; the tests need `dosbox-x` and gcc with
-`-m32` (`gcc-multilib`):
+`zip` and Perl 5.36 or later; the tests need `dosbox-x`, gcc with
+`-m32` (`gcc-multilib`), and `mkfs.fat` and `mtools` (`dosfstools`,
+`mtools`) for a floppy image:
 
     make                # build/ROGUE.EXE
     make test           # 8086 opcodes, and every game played the same

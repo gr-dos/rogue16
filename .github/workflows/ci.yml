@@ -19,7 +19,7 @@ jobs:
           path: build/tools
           key: libc16-tools-ubuntu-24.04-${{ hashFiles('scripts/fetch-libc16') }}
 
-      - name: Install DOSBox-X, patch, zip and gcc-multilib
+      - name: Install DOSBox-X, patch, zip, gcc-multilib, dosfstools and mtools
         run: |
           sudo apt-get update
           sudo apt-get install -y dosbox-x patch zip gcc-multilib dosfstools mtools

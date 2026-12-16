@@ -1,8 +1,10 @@
 # Tests
 
 `make test` and `make test-dist` run everything here; CI runs both on
-every pull request (`.github/workflows/ci.yml`). They need DOSBox-X, gcc
-with `-m32` (`gcc-multilib`), `patch`, `zip`, and Perl 5.36 or later.
+every pull request (`.github/workflows/ci.yml`), and the release
+workflow before it publishes (`release.yml`). They need DOSBox-X, gcc
+with `-m32` (`gcc-multilib`), `patch`, `zip`, Perl 5.36 or later, and
+`dosfstools` and `mtools` (`tests/badsave.sh`'s floppy image).
 `docs/VERIFICATION.md` says what they cover and what they found.
 
 ## The idea: one game, three builds
