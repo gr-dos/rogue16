@@ -3,16 +3,16 @@
 The issue's aim: 256 KiB of memory or less. `make measure` measures it
 (`scripts/measure`); the figures below are for version 0.01 with the
 DOS presentation (`docs/PRESENTATION.md`), its hidden cursor and
-monochrome detection, which added 1,977 bytes of code and no data.
+monochrome detection, which added 1,890 bytes of code and 16 of data.
 
 ## ROGUE.EXE
 
 | | bytes |
 |---|---:|
-| `ROGUE.EXE` | 136,758 |
-| code (large model, one segment per module) | 119,283 |
-| `DGROUP`: data, BSS and the 8,192-byte stack | 54,352 |
-| loaded, before the heap | 173,648 |
+| `ROGUE.EXE` | 136,664 |
+| code (large model, one segment per module) | 119,196 |
+| `DGROUP`: data, BSS and the 8,192-byte stack | 54,368 |
+| loaded, before the heap | 173,568 |
 
 ## While playing
 
@@ -24,13 +24,13 @@ and never shrinks, and the most stack used, for each game in
 
 | game | most memory | most stack |
 |---|---:|---:|
-| walk | 205,440 | 724 |
-| save (play, save) | 195,312 | 2,908 |
-| save (restore, play) | 195,520 | 1,804 |
-| descend (to level 5) | 205,504 | 1,530 |
-| monkey1 to monkey4 (3,000 random keys each) | 205,024 to 205,600 | 830 |
-| seeds (30 dungeons) | 204,928 to 205,696 | 796 |
-| bignum | 194,784 to 205,168 | 2,908 |
+| walk | 205,344 | 724 |
+| save (play, save) | 195,216 | 2,908 |
+| save (restore, play) | 195,424 | 1,804 |
+| descend (to level 5) | 205,408 | 1,530 |
+| monkey1 to monkey4 (3,000 random keys each) | 204,928 to 205,504 | 830 |
+| seeds (30 dungeons) | 204,832 to 205,600 | 796 |
+| bignum | 194,688 to 205,072 | 2,908 |
 
 The most is reached at the end of a game: the top ten scores are read
 into a table of 10 entries of 1,040 bytes (upstream keeps 1,024 bytes
@@ -51,7 +51,7 @@ PCs too:
 |---|---:|---|
 | 256 KB | 220,048 | passes |
 | 240 KB | 221,872 | passes |
-| 224 KB | 205,776 | passes, with 80 bytes to spare |
+| 224 KB | 205,776 | passes, with 176 bytes to spare |
 | 208 KB | 189,696 | fails: out of memory |
 
 So a 256 KB PC runs rogue16 when DOS, drivers and TSRs leave it about

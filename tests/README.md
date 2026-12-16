@@ -164,7 +164,9 @@ colour and monochrome, and in the Unix one.
 `ega`, `vgaonly`, `mcga`, `cga_mono`, `mda` and `hercules`, Rogue with
 no option shows the DOS presentation, with `--presentation=unix` the
 Unix one, and with `--monochrome` or in mode 2 the monochrome one,
-checked in its log byte and attribute. A game is saved and restored
+checked in its log byte and attribute. Started with the cursor hidden
+(`VIDEO cursor 2000`), Rogue shows it where text is typed and sets the
+hidden shape back at the end. A game is saved and restored
 across the presentations, and the screen after must be the screen
 before (`docs/PRESENTATION.md`, "Tests").
 

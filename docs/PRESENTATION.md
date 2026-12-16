@@ -118,8 +118,13 @@ which Rogue reads as a line (`wgetnstr`). Rogue asks for it with curses's
 in DOS, shown in Unix. In the Unix presentation the cursor is always
 shown, as before. A cursor is hidden by setting its shape's start line
 to 20h (INT 10h, AH=01h), which hides it on MDA, Hercules, CGA, EGA and
-VGA. rogue16 always sets back the shape it found when it ends, or runs
-the shell (`!`).
+VGA. If the cursor was already hidden when rogue16 started (bit 5 of
+its start line, or a start line past its end line, as some programs
+leave it), rogue16 shows it with the BIOS's usual underline when text
+is typed: lines 11–12 in mode 7, 6–7 otherwise, which an EGA's or VGA's
+BIOS scales to its cells. In the Unix presentation it is shown from the
+start. rogue16 always sets back the shape it found, hidden or not, when
+it ends or runs the shell (`!`).
 
 **Monochrome**: every cell is 07h, or 70h for standout, as Epyx's game
 does on an MDA, where its symbols are all 07h. The colour attributes
@@ -243,7 +248,10 @@ rogue16 is Rogue 5.4.4. It takes Epyx's look, not its game:
   attribute but 07h and 70h. The status line and inventory are Rogue's
   text. With `--presentation=unix`, each shows `@` and only 07h and 70h.
   The cursor is hidden on the DOS map, shown at the save's "File name:"
-  prompt in both presentations, and never hidden in Unix. On the colour
+  prompt in both presentations, and never hidden in Unix. The same
+  holds when Rogue starts with the cursor already hidden (shape 2000h,
+  and 0F00h, set by `VIDEO.EXE`) on every machine, and the hidden shape
+  is set back when Rogue ends. On the colour
   machines `--monochrome` gives the monochrome screen, and so does mode
   2 on `cga` (set by `VIDEO.EXE`). On `cga`, `ega`, `vgaonly`, `mda` and
   `hercules`, a game is saved and restored four ways: DOS to DOS, DOS to

@@ -90,7 +90,10 @@ file-name prompt, and never hidden in Unix. Also `mcga`, and `cga_mono`
 (colour, as a CGA cannot know its monitor); `--monochrome`, and mode 2,
 monochrome; and a game saved and restored DOS to DOS, DOS to Unix, Unix
 to DOS and Unix to Unix on five adapters, the restored screen the same
-as before the save, byte and attribute. 40 checks pass. A VGA on a
+as before the save, byte and attribute; and Rogue started with the
+cursor already hidden (2000h, 0F00h) on every machine, in both
+presentations: the cursor shown at the file-name prompt, and the
+hidden shape set back at the end. 61 checks pass. A VGA on a
 monochrome monitor cannot be emulated: it is in the hardware checklist. The reference observations
 of Epyx's game are in `docs/PRESENTATION.md`.
 
