@@ -11,8 +11,9 @@
  * cell gets the character and attribute plat_put is given; plat_colour
  * says whether the screen shows colours: mode 3, unless a VGA or MCGA
  * BIOS says its monitor is monochrome.
- * plat_cursor_show hides the cursor and shows it again, and
- * plat_scr_end always shows it, with the shape it had.
+ * plat_cursor_show hides the cursor and shows it, with the shape it
+ * had or, if it was hidden at the start, the mode's usual one; and
+ * plat_scr_end sets back the shape it found, hidden or not.
  *
  * When it sets a mode, plat_scr_end sets back the screen it found: the
  * mode; its lines (43 or 50 on an EGA or VGA, 28 on a VGA), from the
@@ -30,7 +31,23 @@ static unsigned short __far *video;  /* the page's first cell */
 static unsigned char page;           /* the active display page */
 static int colour;                   /* the mode is 3: 16 colours */
 static unsigned shape;               /* the cursor's shape plat_scr_init found */
-static int hidden;                   /* plat_cursor_show hid the cursor */
+static unsigned seen;                /* a shape that is seen: shape, or not */
+static int hidden = -1;              /* the cursor is not seen; -1: unknown */
+static int changed;                  /* plat_cursor_show set a shape */
+
+/*
+ * Whether a cursor shape (start line in the high byte, end line in the
+ * low) may show no cursor: bit 5 of the start line, as BIOSes and
+ * programs hide it, or a start line past the end line, which an EGA or
+ * VGA does not show (an MDA or CGA shows it in two parts).  Either way
+ * the cursor is shown with the mode's own shape instead, and hidden
+ * with 2000h.
+ */
+static int
+invisible(unsigned s)
+{
+    return (s & 0x2000) != 0 || ((s >> 8) & 0x1f) > (s & 0x1f);
+}
 
 /* The screen plat_scr_init found, to set back; mode -1: nothing to. */
 static struct {
@@ -179,11 +196,15 @@ plat_scr_init(void)
     video = (unsigned short __far *)
         MK_FP(mode == 7 ? 0xb000 : 0xb800, bios_word(0x4e));
     colour = mode == 3 && !mono_display();
-    r.h.ah = 0x03;          /* the cursor's shape, to show it again */
+    r.h.ah = 0x03;          /* the cursor's shape, to set back */
     r.h.bh = page;
     int86(0x10, &r, &r);
     shape = r.x.cx;
-    hidden = 0;
+    hidden = -1;            /* so the first plat_cursor_show sets a shape */
+    /* the BIOS's own underline: an MDA's 14-line cells, a CGA's 8 (an
+       EGA's and VGA's BIOS scale it to their cells) */
+    seen = invisible(shape) ? (mode == 7 ? 0x0b0c : 0x0607) : shape;
+    changed = 0;
 }
 
 /*
@@ -202,7 +223,16 @@ plat_colour(void)
 void
 plat_scr_end(void)
 {
-    plat_cursor_show(1);
+    union REGS r;
+
+    if (changed)            /* the shape it found, seen or not */
+    {
+        r.h.ah = 0x01;
+        r.x.cx = shape;
+        int86(0x10, &r, &r);
+        changed = 0;
+        hidden = -1;
+    }
     if (old.mode >= 0)
     {
         restore();
@@ -220,19 +250,21 @@ plat_put(int y, int x, int ch, int attr)
 /*
  * Hide the cursor by its start line's bit 5 (2000h: no cursor on the
  * 6845 of an MDA, Hercules or CGA, and on an EGA's or VGA's BIOS), or
- * show it with the shape plat_scr_init found.
+ * show it: with the shape plat_scr_init found, or, if that one was
+ * hidden, the mode's usual underline (seen).
  */
 void
 plat_cursor_show(int on)
 {
     union REGS r;
 
-    if (on != hidden)
+    if (hidden == !on)
         return;
     r.h.ah = 0x01;          /* set the cursor's shape */
-    r.x.cx = on ? shape : 0x2000;
+    r.x.cx = on ? seen : 0x2000;
     int86(0x10, &r, &r);
     hidden = !on;
+    changed = 1;
 }
 
 void
