@@ -20,6 +20,9 @@
 char *md_scorefile(void);
 #define SCOREFILE md_scorefile()
 
+/* A save's bare name in GRSAVE's directory, if it is used (src/mddos.c). */
+char *md_savename(char *name);
+
 /*
  * Allocation that ends the game when memory runs out instead of
  * returning a null pointer, which upstream never checks (src/alloc.c).

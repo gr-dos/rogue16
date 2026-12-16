@@ -16,10 +16,12 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <ctype.h>
+#include <direct.h>
 #include <curses.h>
 #include "extern.h"
 #include "plat.h"
 #include "progdir.h"
+#include "savedir.h"
 
 #define NOOP(x) (x += 0)
 
@@ -144,22 +146,68 @@ md_getusername(void)
 /*
  * Rogue's home directory holds the save file (ROGUE.SAV).  On DOS it is
  * the directory ROGUE.EXE was run from, not the current one, with a
- * backslash at its end (progdir.c).  Upstream's DOS build uses HOME.
+ * backslash at its end (progdir.c); or, if GRSAVE is set, GRSAVE's
+ * directory named after it (savedir.c).  Upstream's DOS build uses HOME.
  */
+static char sdir[SAVEDIR_MAX];
+static int sgrsave = -1;               /* sdir's GRSAVE part; 0: not used */
+
 char *
 md_gethomedir(void)
 {
-    return progdir();
+    if (sgrsave < 0)
+        sgrsave = savedir(getenv("GRSAVE"), progdir(), sdir);
+    return sgrsave ? sdir : progdir();
 }
 
-/* The score file, ROGUE.SCR, in the same directory (config.h). */
+/*
+ * The score file, ROGUE.SCR, in the same directory (config.h).  Rogue
+ * opens it, or creates it, at the start of every game, so GRSAVE's
+ * directory, and the one in it named after Rogue's, are created here
+ * when they are missing.  A failure is Rogue's to report, when the
+ * score file cannot be opened.
+ */
 char *
 md_scorefile(void)
 {
-    static char path[PROGDIR_MAX + 13];
+    static char path[SAVEDIR_MAX + 9];
+    char *home = md_gethomedir();
+    int n = strlen(home);
 
-    strcpy(path, progdir());
+    if (sgrsave)
+    {
+        strcpy(path, home);
+        if (path[sgrsave - 1] != ':' && (sgrsave < 2 || path[sgrsave - 2] != ':'))
+        {
+            path[sgrsave - 1] = '\0';     /* GRSAVE, if not a drive or its root */
+            mkdir(path);
+            path[sgrsave - 1] = '\\';
+        }
+        path[n - 1] = '\0';
+        mkdir(path);
+    }
+    strcpy(path, home);
     strcat(path, "ROGUE.SCR");
+    return path;
+}
+
+/*
+ * A save's name with no drive or directory (MINE.SAV), typed, set by
+ * the file option or given to restore, is in GRSAVE's directory too, if
+ * there is one: the name there, in a buffer of its own, which the next
+ * call replaces.  Any other name is returned as it is.  Not file_name
+ * itself, which restore reads back from the save, as upstream does.
+ */
+char *
+md_savename(char *name)
+{
+    static char path[SAVEDIR_MAX + 13];
+
+    if (md_gethomedir() != sdir || !savedir_bare(name) ||
+        strlen(sdir) + strlen(name) >= sizeof path)
+        return name;
+    strcpy(path, sdir);
+    strcat(path, name);
     return path;
 }
 

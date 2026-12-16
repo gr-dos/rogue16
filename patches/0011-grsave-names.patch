@@ -1,0 +1,31 @@
+GRSAVE: a save's bare name is in GRSAVE's directory
+
+A name with no drive or directory, typed at the save prompt, set by the
+file option, or given to restore (ROGUE MINE.SAV, or -r with the file
+option's), goes through md_savename, which gives its place in the
+directory saves go in when GR-DOS's GRSAVE is set (src/mddos.c), in a
+buffer of its own: restore reads file_name back from the save, so the
+file it opened and deletes is kept apart, as upstream keeps it. Without
+GRSAVE every name is used as it is, as before.
+
+diff --git a/save.c b/save.c
+index f62393e..d67ecef 100644
+--- a/save.c
++++ b/save.c
+@@ -160,6 +160,8 @@ quit_it:
+ 	}
+ 	mpos = 0;
+ gotfile:
++	strcpy(old_name, md_savename(buf));	/* rogue16: a bare name in */
++	strcpy(buf, old_name);			/* GRSAVE's directory */
+ 	/*
+ 	 * test to see if the file exists
+ 	 */
+@@ -311,6 +313,7 @@ restore(char *file, char **envp)
+ 
+     if (strcmp(file, "-r") == 0)
+ 	file = file_name;
++    file = md_savename(file);	/* rogue16: a bare name in GRSAVE's */
+ 
+ 	md_tstphold();
+ 

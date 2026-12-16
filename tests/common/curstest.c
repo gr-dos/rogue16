@@ -1,7 +1,7 @@
 /*
  * curstest.c - a unit test of src/curses.c, on its own: the screen is a
  * stub (the cells written to it are kept, to be looked at) and nothing
- * else of Rogue is linked. Built for DOS (CURSTEST.EXE, with the
+ * else of Rogue is linked; and of src/savedir.c, GRSAVE's directory. Built for DOS (CURSTEST.EXE, with the
  * pinned libkitchen16's vsnprintf) and for the host (tests/unit.sh).
  * Prints a line for each check and "curstest: N passed, M failed";
  * the exit status is 1 if any failed.
@@ -14,6 +14,7 @@
 #include "curses.h"
 #include "plat.h"
 #include "present.h"
+#include "savedir.h"
 
 static int screen[PLAT_LINES][PLAT_COLS], attrs[PLAT_LINES][PLAT_COLS];
 static int colour = 1;
@@ -34,6 +35,48 @@ int  plat_getkey(void)
     return *keys != '\0' ? (unsigned char) *keys++ : 'q';
 }
 void plat_flushkeys(void) { }
+
+static void check(int ok, const char *what);
+
+/*
+ * savedir(GRSAVE, PROGDIR) gives WANT, with a GRSAVE part of N
+ * characters; or, with N 0, leaves the directory as it was.
+ */
+static int
+sd(const char *grsave, const char *progdir, const char *want, int n)
+{
+    char dir[SAVEDIR_MAX] = "(as it was)";
+
+    return savedir(grsave, progdir, dir) == n &&
+           strcmp(dir, n ? want : "(as it was)") == 0;
+}
+
+static void
+savedirs(void)
+{
+    char *g = "C:\\GAMES\\ROGUE16\\";
+
+    check(sd("D:\\SAVES", g, "D:\\SAVES\\ROGUE16\\", 9), "GRSAVE: D:\\SAVES\\ROGUE16\\");
+    check(sd("D:\\SAVES\\", g, "D:\\SAVES\\ROGUE16\\", 9), "GRSAVE: a trailing backslash");
+    check(sd("  D:\\SAVES  ", g, "D:\\SAVES\\ROGUE16\\", 9), "GRSAVE: spaces around it");
+    check(sd("B:", g, "B:ROGUE16\\", 2), "GRSAVE: a drive");
+    check(sd("B:\\", g, "B:\\ROGUE16\\", 3), "GRSAVE: a drive's root");
+    check(sd("D:\\SAVES", "E:\\OLD\\RG\\", "D:\\SAVES\\RG\\", 9),
+          "GRSAVE: named after the program's directory");
+    check(sd(NULL, g, "", 0) && sd("", g, "", 0) && sd("   ", g, "", 0),
+          "GRSAVE unset, empty or spaces: not used");
+    check(sd("D:\\SAVES", "C:\\", "", 0) && sd("D:\\SAVES", "", "", 0),
+          "GRSAVE: not used for a root, or no directory");
+    check(sd("D:\\SAVES\\ABCDEFGHIJKLMNOPQRSTUVWXYZ\\ABCDEFGHIJKLMNOPQRSTUV", g,
+             "D:\\SAVES\\ABCDEFGHIJKLMNOPQRSTUVWXYZ\\ABCDEFGHIJKLMNOPQRSTUV\\ROGUE16\\", 59),
+          "GRSAVE: the longest that fits, 79 with an 8.3 name");
+    check(sd("D:\\SAVES\\ABCDEFGHIJKLMNOPQRSTUVWXYZ\\ABCDEFGHIJKLMNOPQRSTUVW", g, "", 0),
+          "GRSAVE: one more is too long, not used");
+    check(savedir_bare("MINE.SAV") && !savedir_bare("A:MINE.SAV") &&
+          !savedir_bare("\\MINE.SAV") && !savedir_bare(".\\MINE.SAV") &&
+          !savedir_bare("SAVES/MINE.SAV") && !savedir_bare(""),
+          "a bare name, or not (nor an empty one)");
+}
 
 static void
 check(int ok, const char *what)
@@ -434,6 +477,7 @@ main(void)
     check(screen[0][0] == 'a' && screen[0][4] == 'r', "refresh shows the window");
     delwin(w);
 
+    savedirs();
     kinds();
     present();
     restore();
