@@ -1,19 +1,20 @@
 # Memory
 
 The issue's aim: 256 KiB of memory or less. `make measure` measures it
-(`scripts/measure`); the figures below are for version 0.02: 0.01 with
+(`scripts/measure`); the figures below are for version 0.03: 0.01 with
 the DOS presentation (`docs/PRESENTATION.md`), its hidden cursor and
-monochrome detection, and GR-DOS's `GRSAVE` (`docs/DESIGN.md`), which
-added 3,478 bytes of code and 176 of data.
+monochrome detection, GR-DOS's `GRSAVE` (`docs/DESIGN.md`), and
+`--presentation VALUE` (issue #10), which added 3,629 bytes of code and
+176 of data.
 
 ## ROGUE.EXE
 
 | | bytes |
 |---|---:|
-| `ROGUE.EXE` | 138,282 |
-| code (large model, one segment per module) | 120,784 |
+| `ROGUE.EXE` | 138,442 |
+| code (large model, one segment per module) | 120,935 |
 | `DGROUP`: data, BSS and the 8,192-byte stack | 54,528 |
-| loaded, before the heap | 175,312 |
+| loaded, before the heap | 175,472 |
 
 ## While playing
 
@@ -25,13 +26,13 @@ and never shrinks, and the most stack used, for each game in
 
 | game | most memory | most stack |
 |---|---:|---:|
-| walk | 207,104 | 724 |
-| save (play, save) | 196,976 | 2,908 |
-| save (restore, play) | 197,184 | 1,808 |
-| descend (to level 5) | 207,168 | 1,530 |
-| monkey1 to monkey4 (3,000 random keys each) | 206,688 to 207,264 | 830 |
-| seeds (30 dungeons) | 206,592 to 207,360 | 796 |
-| bignum | 196,448 to 206,832 | 2,908 |
+| walk | 207,248 | 724 |
+| save (play, save) | 197,120 | 2,908 |
+| save (restore, play) | 197,328 | 1,808 |
+| descend (to level 5) | 207,312 | 1,530 |
+| monkey1 to monkey4 (3,000 random keys each) | 206,832 to 207,408 | 830 |
+| seeds (30 dungeons) | 206,736 to 207,504 | 796 |
+| bignum | 196,592 to 206,976 | 2,908 |
 
 The most is reached at the end of a game: the top ten scores are read
 into a table of 10 entries of 1,040 bytes (upstream keeps 1,024 bytes

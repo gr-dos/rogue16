@@ -39,7 +39,7 @@ save file and the score file.
 | `oom` | each of the 53 allocations of `walk` failed in turn (DOS and the port only: upstream does not check) | 54 plays | status 1 and "rogue: out of memory" each time; the screens up to it identical |
 | `doswalk`, `dosmonkey` | `walk` and `monkey1` in the DOS presentation (DOS and the port only) | as `walk`, `monkey1` | identical, every byte and attribute |
 | `dossave`, `unixsave` | `save`, saved in one presentation and restored in the other | 25 + 20 | identical to `save`: save file byte for byte, the screens after the restore, the scores |
-| `options` | `--help`, `/?`, a bad `--presentation=`, one in capitals | 4 plays | the usage, status 1 and its message, the scores |
+| `options` | `--help`, `/?`, a bad `--presentation=`, one in capitals; the value as the next argument, good, bad and missing | 8 plays | the usage, status 1 and its message, the scores |
 
 That covers the issue's startup, movement, combat, inventory, levels,
 save and restore, high scores and clean exit, and both presentations.
@@ -96,7 +96,9 @@ to DOS and Unix to Unix on five adapters, the restored screen the same
 as before the save, byte and attribute; and Rogue started with the
 cursor already hidden (2000h, 0F00h) on every machine, in both
 presentations: the cursor shown at the file-name prompt, and the
-hidden shape set back at the end. 61 checks pass. A VGA on a
+hidden shape set back at the end; and on cga, `--presentation unix` as
+two arguments, as `ROGUE.BAT` passes it on DOS (issue #10), must show
+the Unix presentation. 62 checks pass. A VGA on a
 monochrome monitor cannot be emulated: it is in the hardware checklist. The reference observations
 of Epyx's game are in `docs/PRESENTATION.md`.
 

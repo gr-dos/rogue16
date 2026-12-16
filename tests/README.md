@@ -118,7 +118,7 @@ and every game on a 256 KB PC.
 |---|---|
 | `doswalk`, `dosmonkey` | `walk` and `monkey1`'s keys in the DOS presentation: DOS's bytes and colours must be the host's |
 | `dossave`, `unixsave` | `save`, saved in one presentation and restored in the other: `like save` |
-| `options` | `--help`, `/?`, `--presentation=` with a bad value and in capitals |
+| `options` | `--help`, `/?`, `--presentation=` with a bad value and in capitals; `--presentation VALUE`, good, bad and missing (issue #10) |
 
 The test builds differ from `ROGUE.EXE` only in their keyboard, time and
 process id, the state `ROGUE16_PURSE` and `ROGUE16_EXP` set, and an
