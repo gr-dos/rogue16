@@ -26,6 +26,7 @@ void plat_scr_init(void);       /* enter full-screen mode */
 void plat_scr_end(void);        /* leave it; the screen is left as it is */
 void plat_put(int y, int x, int ch, int attr);  /* ch: a CP437 byte */
 void plat_cursor(int y, int x);
+void plat_cursor_show(int on);  /* 1: the cursor is seen; 0: hidden */
 int  plat_colour(void);         /* 1: the screen shows colour; 0: not */
 
 /*

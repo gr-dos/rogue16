@@ -90,6 +90,7 @@ int     wrefresh(WINDOW *win);
 int     wgetch(WINDOW *win);
 int     wgetnstr(WINDOW *win, char *str, int n);
 int     mvcur(int oldrow, int oldcol, int newrow, int newcol);
+int     curs_set(int visibility);
 int     flushinp(void);
 int     baudrate(void);
 char   *unctrl(chtype c);

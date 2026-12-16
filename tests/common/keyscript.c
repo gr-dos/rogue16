@@ -123,13 +123,14 @@ ks_next(FILE *f, char *label, int labelsize)
 
 void
 ks_dump(FILE *log, long n, const char *label, const unsigned short *cells,
-        int cury, int curx)
+        int cury, int curx, int hidden)
 {
     char line[PLAT_COLS + 1];
     int y, x, end, so;
     unsigned a;
 
-    fprintf(log, "=== %ld %s at %d,%d\n", n, label, cury, curx);
+    fprintf(log, "=== %ld %s at %d,%d%s\n", n, label, cury, curx,
+            hidden ? " hidden" : "");
     for (y = 0; y < PLAT_LINES; y++)
     {
         for (end = x = 0; x < PLAT_COLS; x++)

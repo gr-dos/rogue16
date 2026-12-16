@@ -148,6 +148,12 @@ put(int y, int x)
     plat_put(y, x, ch, attr);
 }
 
+int
+present_cursor(void)
+{
+    return present_mode == PRESENT_UNIX;
+}
+
 void
 present_paint(int y, int x)
 {

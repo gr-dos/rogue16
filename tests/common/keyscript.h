@@ -17,7 +17,8 @@ int ks_next(FILE *f, char *label, int labelsize);
 
 /*
  * Write a screen to the log: a header with the number of the key about
- * to be read, its label and the cursor, then the 25 lines of 80 cells
+ * to be read, its label and the cursor ("at Y,X", and " hidden" if it
+ * is not shown), then the 25 lines of 80 cells
  * (as video memory holds them: the character in the low byte, the
  * attribute in the high one), trailing blanks dropped; then a line for
  * each line with standout cells (attribute 70h), marking them with ^;
@@ -26,7 +27,7 @@ int ks_next(FILE *f, char *label, int labelsize);
  * Rogue's Unix presentation has, has no such lines.
  */
 void ks_dump(FILE *log, long n, const char *label, const unsigned short *cells,
-             int cury, int curx);
+             int cury, int curx, int hidden);
 
 /* The key script and the log, from ROGUE16_KEYS and ROGUE16_LOG. */
 FILE *ks_open_keys(void);

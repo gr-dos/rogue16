@@ -23,4 +23,12 @@ extern int present_mode;
  */
 void present_paint(int y, int x);
 
+/*
+ * The cursor's visibility when curses starts (curs_set): 1, seen, in
+ * the Unix presentation, as on Rogue's terminal; 0 in the DOS one, as
+ * on Epyx's screen, but while text is typed (Rogue's get_str and curses's
+ * wgetnstr ask for it with curs_set(1)).
+ */
+int present_cursor(void);
+
 #endif

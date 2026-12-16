@@ -28,6 +28,8 @@ int LINES = 0, COLS = 0;
 
 static bool started = FALSE;    /* initscr has been called */
 static bool ended = TRUE;       /* the screen is not in curses mode */
+static int visibility = 1;      /* curs_set: 0 invisible, 1 or 2 seen */
+static int shown = -1;          /* what the last refresh showed, or -1 */
 
 #define BLANK ((chtype) ' ')
 
@@ -145,6 +147,7 @@ initscr(void)
         COLS = PLAT_COLS;
         stdscr = newwin(LINES, COLS, 0, 0);
         curscr = newwin(LINES, COLS, 0, 0);
+        visibility = present_cursor();
         started = TRUE;
     }
     plat_scr_init();
@@ -158,7 +161,8 @@ endwin(void)
 {
     if (!ended)
     {
-        plat_scr_end();
+        plat_scr_end();         /* which shows the cursor */
+        shown = -1;
         ended = TRUE;
     }
     return OK;
@@ -480,6 +484,8 @@ wrefresh(WINDOW *win)
         curscr->_clear = FALSE;
     }
     plat_cursor(curscr->_cury, curscr->_curx);
+    shown = visibility != 0;
+    plat_cursor_show(shown);
     win->_touched = FALSE;
     return OK;
 }
@@ -487,16 +493,19 @@ wrefresh(WINDOW *win)
 int
 wgetch(WINDOW *win)
 {
-    if (win->_touched)
+    if (win->_touched || shown != (visibility != 0))
         wrefresh(win);
     return plat_getkey();
 }
 
-/* Read a line without echo, as wgetnstr does with noecho set. */
+/*
+ * Read a line without echo, as wgetnstr does with noecho set; the cursor
+ * is shown while it reads (curs_set).
+ */
 int
 wgetnstr(WINDOW *win, char *str, int n)
 {
-    int c, len = 0;
+    int c, len = 0, was = curs_set(1);
 
     for (;;)
     {
@@ -514,6 +523,7 @@ wgetnstr(WINDOW *win, char *str, int n)
             str[len++] = (char) c;
     }
     str[len] = '\0';
+    curs_set(was);
     return OK;
 }
 
@@ -529,6 +539,23 @@ mvcur(int oldrow, int oldcol, int newrow, int newcol)
     }
     plat_cursor(newrow, newcol);
     return OK;
+}
+
+/*
+ * Whether the cursor is seen: 0 not, 1 or 2 (very visible, the same
+ * here) seen; returns what it was.  initscr starts it as the
+ * presentation says (src/present.c: seen in Unix's, not in DOS's).  The
+ * next refresh shows the change.
+ */
+int
+curs_set(int vis)
+{
+    int was = visibility;
+
+    if (vis < 0 || vis > 2)
+        return ERR;
+    visibility = vis;
+    return was;
 }
 
 int

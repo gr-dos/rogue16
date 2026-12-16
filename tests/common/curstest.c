@@ -17,6 +17,9 @@
 
 static int screen[PLAT_LINES][PLAT_COLS], attrs[PLAT_LINES][PLAT_COLS];
 static int colour = 1;
+static int shown = 1;                   /* plat_cursor_show's last */
+static const char *keys = "";           /* plat_getkey's, then 'q' */
+static int shown_at_key = -1;           /* shown, when a key was read */
 static int passed, failed;
 
 void plat_scr_init(void) { }
@@ -24,7 +27,12 @@ void plat_scr_end(void) { }
 void plat_put(int y, int x, int ch, int attr) { screen[y][x] = ch; attrs[y][x] = attr; }
 void plat_cursor(int y, int x) { (void) y; (void) x; }
 int  plat_colour(void) { return colour; }
-int  plat_getkey(void) { return 'q'; }
+void plat_cursor_show(int on) { shown = on; }
+int  plat_getkey(void)
+{
+    shown_at_key = shown;
+    return *keys != '\0' ? (unsigned char) *keys++ : 'q';
+}
 void plat_flushkeys(void) { }
 
 static void
@@ -242,6 +250,33 @@ present(void)
     refresh();
 }
 
+/* The cursor: hidden in the DOS presentation but while text is typed. */
+static void
+cursor(void)
+{
+    char buf[16];
+    int was;
+
+    refresh();
+    check(!shown, "dos: the cursor is hidden");
+    was = curs_set(1);
+    refresh();
+    check(was == 0 && shown, "dos: curs_set(1) shows it");
+    curs_set(was);
+    refresh();
+    check(!shown, "dos: curs_set(0) hides it again");
+    keys = "ab\r";
+    wgetnstr(stdscr, buf, 10);
+    refresh();
+    check(shown_at_key == 1 && !shown && strcmp(buf, "ab") == 0,
+          "dos: wgetnstr shows it while it reads, then hides it");
+    check(curs_set(-1) == ERR && curs_set(3) == ERR, "curs_set of no visibility: ERR");
+    present_mode = PRESENT_UNIX;
+    check(present_cursor() == 1, "unix: the cursor starts shown");
+    present_mode = PRESENT_DOS;
+    check(present_cursor() == 0, "dos: the cursor starts hidden");
+}
+
 int
 main(void)
 {
@@ -292,6 +327,7 @@ main(void)
 
     kinds();
     present();
+    cursor();
     endwin();
     printf("curstest: %d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;

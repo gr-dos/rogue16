@@ -10,6 +10,8 @@
  * no B800h (DOSBox-X's start that way), so it gets mode 7 too.  Each
  * cell gets the character and attribute plat_put is given; plat_colour
  * says whether the mode shows colours, as only mode 3 does.
+ * plat_cursor_show hides the cursor and shows it again, and
+ * plat_scr_end always shows it, with the shape it had.
  *
  * When it sets a mode, plat_scr_end sets back the screen it found: the
  * mode; its lines (43 or 50 on an EGA or VGA, 28 on a VGA), from the
@@ -26,6 +28,8 @@
 static unsigned short __far *video;  /* the page's first cell */
 static unsigned char page;           /* the active display page */
 static int colour;                   /* the mode is 3: 16 colours */
+static unsigned shape;               /* the cursor's shape plat_scr_init found */
+static int hidden;                   /* plat_cursor_show hid the cursor */
 
 /* The screen plat_scr_init found, to set back; mode -1: nothing to. */
 static struct {
@@ -153,6 +157,11 @@ plat_scr_init(void)
     video = (unsigned short __far *)
         MK_FP(mode == 7 ? 0xb000 : 0xb800, bios_word(0x4e));
     colour = mode == 3;
+    r.h.ah = 0x03;          /* the cursor's shape, to show it again */
+    r.h.bh = page;
+    int86(0x10, &r, &r);
+    shape = r.x.cx;
+    hidden = 0;
 }
 
 /* Mode 7 (MDA, Hercules) and mode 2 (black and white) are monochrome. */
@@ -165,6 +174,7 @@ plat_colour(void)
 void
 plat_scr_end(void)
 {
+    plat_cursor_show(1);
     if (old.mode >= 0)
     {
         restore();
@@ -177,6 +187,24 @@ plat_put(int y, int x, int ch, int attr)
 {
     video[y * PLAT_COLS + x] = (unsigned short)
         (((attr & 0xff) << 8) | (ch & 0xff));
+}
+
+/*
+ * Hide the cursor by its start line's bit 5 (2000h: no cursor on the
+ * 6845 of an MDA, Hercules or CGA, and on an EGA's or VGA's BIOS), or
+ * show it with the shape plat_scr_init found.
+ */
+void
+plat_cursor_show(int on)
+{
+    union REGS r;
+
+    if (on != hidden)
+        return;
+    r.h.ah = 0x01;          /* set the cursor's shape */
+    r.x.cx = on ? shape : 0x2000;
+    int86(0x10, &r, &r);
+    hidden = !on;
 }
 
 void
