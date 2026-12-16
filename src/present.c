@@ -19,9 +19,10 @@
  * above or below it only, is a corner.  So painting a cell repaints the
  * '-' cells beside it, whose corner it may make or unmake.
  *
- * On a monochrome screen (plat_colour is 0: MDA, Hercules, or the
- * black-and-white mode 2) every cell is 07h, or 70h for standout, as
- * Epyx's are on an MDA; the symbols are the same.
+ * On a monochrome screen (plat_colour is 0: MDA, Hercules, the
+ * black-and-white mode 2, or a VGA's or MCGA's monochrome monitor), or
+ * with --monochrome (present_mono), every cell is 07h, or 70h for
+ * standout, as Epyx's are on an MDA; the symbols are the same.
  *
  * Copyright (C) 2026 Graham Ollis.  MIT license: see LICENSE.
  */
@@ -36,6 +37,7 @@
 #endif
 
 int present_mode = PRESENT_DEFAULT;
+int present_mono = 0;
 
 /* The IBM attributes the DOS presentation uses, by their colours. */
 #define BROWN    0x06
@@ -113,7 +115,7 @@ put(int y, int x)
 
     if (present_mode == PRESENT_DOS)
     {
-        colour = plat_colour();
+        colour = plat_colour() && !present_mono;
         if (present_map_line(y) && (c & A_GLYPH))
         {
             switch (ch)

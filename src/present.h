@@ -16,6 +16,9 @@
 /* The presentation; PRESENT_DOS unless the command line chose another. */
 extern int present_mode;
 
+/* --monochrome: the DOS presentation in 07h whatever plat_colour says. */
+extern int present_mono;
+
 /*
  * Show cell y,x of curscr on the screen (plat_put), with the cells
  * beside it whose look depends on it (a wall's corner).  curses calls it

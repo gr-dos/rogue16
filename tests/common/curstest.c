@@ -238,6 +238,14 @@ present(void)
           "dos, monochrome: the symbols, 07h, standout 70h");
 
     colour = 1;
+    present_mono = 1;
+    clearok(curscr, TRUE);
+    refresh();
+    check(shows(2, 10, 0xc9, 0x07) && shows(3, 11, 0xfa, 0x07)
+          && shows(3, 12, 0x01, 0x70) && shows(23, 0, 'L', 0x07),
+          "dos, --monochrome on a colour screen: 07h, standout 70h");
+    present_mono = 0;
+
     present_mode = PRESENT_UNIX;
     clearok(curscr, TRUE);
     refresh();

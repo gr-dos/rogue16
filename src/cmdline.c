@@ -4,6 +4,8 @@
  *   --presentation=dos    the DOS presentation, CP437 symbols and colours
  *                         (the default; docs/PRESENTATION.md)
  *   --presentation=unix   Rogue 5.4.4's ASCII, as on a Unix terminal
+ *   --monochrome          the DOS presentation without colours, for a
+ *                         monochrome monitor the PC cannot detect
  *   --help, /?            how to run Rogue, on standard output; exit 0
  *
  * Each may be anywhere on the line, and the value in any case; each one
@@ -22,18 +24,11 @@
 #define PRESENTATION "--presentation="
 
 static const char usage[] =
-    "usage: ROGUE [--presentation=dos|unix] [-r | -s | SAVEFILE]\n"
-    "\n"
-    "  ROGUE              a new game\n"
-    "  ROGUE -r           go on with the saved game\n"
-    "  ROGUE SAVEFILE     go on with the saved game in that file\n"
-    "  ROGUE -s           the top ten scores\n"
-    "\n"
-    "  --presentation=dos   CP437 symbols and colours, as Epyx's DOS Rogue\n"
-    "                       showed them (the default)\n"
-    "  --presentation=unix  Rogue 5.4.4's letters and punctuation, as on a\n"
-    "                       Unix terminal\n"
-    "  --help, /?           this\n";
+    "usage: ROGUE [--presentation=dos|unix] [--monochrome] [-r|-s|SAVEFILE]\n"
+    "  -r: the saved game; -s: the scores; SAVEFILE: the game saved in it\n"
+    "  --presentation=dos: PC symbols and colours (the default)\n"
+    "  --presentation=unix: Rogue 5.4.4's ASCII\n"
+    "  --monochrome: no colours, for a CGA's or EGA's mono monitor\n";
 
 /* Whether a and b are the same, but for the case of letters. */
 static int
@@ -57,6 +52,11 @@ md_cmdline(int *argc, char **argv)
         {
             fputs(usage, stdout);
             exit(0);
+        }
+        if (strcmp(argv[i], "--monochrome") == 0)
+        {
+            present_mono = 1;
+            continue;
         }
         if (strncmp(argv[i], PRESENTATION, sizeof PRESENTATION - 1) != 0)
         {

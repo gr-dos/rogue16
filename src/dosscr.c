@@ -9,7 +9,8 @@
  * display in the equipment word is not kept: an MDA or Hercules card has
  * no B800h (DOSBox-X's start that way), so it gets mode 7 too.  Each
  * cell gets the character and attribute plat_put is given; plat_colour
- * says whether the mode shows colours, as only mode 3 does.
+ * says whether the screen shows colours: mode 3, unless a VGA or MCGA
+ * BIOS says its monitor is monochrome.
  * plat_cursor_show hides the cursor and shows it again, and
  * plat_scr_end always shows it, with the shape it had.
  *
@@ -74,6 +75,27 @@ is_vga(void)
     r.x.ax = 0x1a00;        /* VGA: get the display combination */
     int86(0x10, &r, &r);
     return r.h.al == 0x1a;
+}
+
+/*
+ * Whether a VGA or MCGA BIOS says its display is monochrome: its active
+ * display code (INT 10h AX=1A00h) is an MDA (01h), an EGA on a
+ * monochrome monitor (05h), a VGA on a monochrome analog monitor (07h),
+ * or an MCGA on one (0Bh).  Without such a BIOS (MDA, Hercules, CGA,
+ * EGA) the mode says it: 7 is monochrome, and an EGA on its monochrome
+ * monitor has no other text mode.
+ */
+static int
+mono_display(void)
+{
+    union REGS r;
+
+    r.x.ax = 0x1a00;
+    int86(0x10, &r, &r);
+    if (r.h.al != 0x1a)
+        return 0;
+    return r.h.bl == 0x01 || r.h.bl == 0x05 || r.h.bl == 0x07
+           || r.h.bl == 0x0b;
 }
 
 /* The number of text lines, from the BIOS of an EGA or later, else 25. */
@@ -156,7 +178,7 @@ plat_scr_init(void)
     }
     video = (unsigned short __far *)
         MK_FP(mode == 7 ? 0xb000 : 0xb800, bios_word(0x4e));
-    colour = mode == 3;
+    colour = mode == 3 && !mono_display();
     r.h.ah = 0x03;          /* the cursor's shape, to show it again */
     r.h.bh = page;
     int86(0x10, &r, &r);
@@ -164,7 +186,13 @@ plat_scr_init(void)
     hidden = 0;
 }
 
-/* Mode 7 (MDA, Hercules) and mode 2 (black and white) are monochrome. */
+/*
+ * Colour is mode 3 on a display not known to be monochrome: mode 7 (MDA,
+ * Hercules, an EGA or VGA on a monochrome monitor) and mode 2 (black and
+ * white) are not, nor mode 3 where a VGA or MCGA BIOS says the monitor is
+ * monochrome (mono_display).  A CGA or EGA cannot say what monitor it
+ * drives: on a monochrome one in mode 3, --monochrome (src/cmdline.c).
+ */
 int
 plat_colour(void)
 {
