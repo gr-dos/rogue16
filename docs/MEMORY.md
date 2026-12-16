@@ -4,16 +4,16 @@ The issue's aim: 256 KiB of memory or less. `make measure` measures it
 (`scripts/measure`); the figures below are for version 0.02: 0.01 with
 the DOS presentation (`docs/PRESENTATION.md`), its hidden cursor and
 monochrome detection, and GR-DOS's `GRSAVE` (`docs/DESIGN.md`), which
-added 2,745 bytes of code and 176 of data.
+added 3,478 bytes of code and 176 of data.
 
 ## ROGUE.EXE
 
 | | bytes |
 |---|---:|
-| `ROGUE.EXE` | 137,562 |
-| code (large model, one segment per module) | 120,051 |
+| `ROGUE.EXE` | 138,282 |
+| code (large model, one segment per module) | 120,784 |
 | `DGROUP`: data, BSS and the 8,192-byte stack | 54,528 |
-| loaded, before the heap | 174,592 |
+| loaded, before the heap | 175,312 |
 
 ## While playing
 
@@ -25,13 +25,13 @@ and never shrinks, and the most stack used, for each game in
 
 | game | most memory | most stack |
 |---|---:|---:|
-| walk | 206,368 | 724 |
-| save (play, save) | 196,240 | 2,908 |
-| save (restore, play) | 196,448 | 1,808 |
-| descend (to level 5) | 206,432 | 1,530 |
-| monkey1 to monkey4 (3,000 random keys each) | 205,952 to 206,528 | 830 |
-| seeds (30 dungeons) | 205,856 to 206,624 | 796 |
-| bignum | 195,712 to 206,096 | 2,908 |
+| walk | 207,104 | 724 |
+| save (play, save) | 196,976 | 2,908 |
+| save (restore, play) | 197,184 | 1,808 |
+| descend (to level 5) | 207,168 | 1,530 |
+| monkey1 to monkey4 (3,000 random keys each) | 206,688 to 207,264 | 830 |
+| seeds (30 dungeons) | 206,592 to 207,360 | 796 |
+| bignum | 196,448 to 206,832 | 2,908 |
 
 The most is reached at the end of a game: the top ten scores are read
 into a table of 10 entries of 1,040 bytes (upstream keeps 1,024 bytes
@@ -39,7 +39,7 @@ for each name, the score file's format). During play the heap holds the
 level's monsters and objects, the curses windows (three of 80 × 25
 cells, 4,000 bytes each) and the item names.
 
-**ROGUE.EXE needs at most about 206,000 bytes of free conventional
+**ROGUE.EXE needs at most about 207,000 bytes of free conventional
 memory**: the test build's figure, with its 3 KB of test code and its
 log buffers.
 
@@ -54,11 +54,11 @@ plays them all on smaller PCs too, to find the least that will do:
 | 256 KB | passes |
 | 240 KB | passes |
 | 224 KB | passes |
-| 216 KB | passes |
+| 216 KB | fails: out of memory |
 | 212 KB | fails: out of memory |
 | 208 KB | fails: out of memory |
 
-So rogue16 runs on a DOSBox-X PC of 216 KB, 40 KB below the aim. On a
+So rogue16 runs on a DOSBox-X PC of 224 KB, 32 KB below the aim. On a
 real 256 KB PC, MS-DOS 3.3 and its COMMAND.COM take some 50 to 60 KB,
 which leaves about what the game needs: enough with nothing else
 loaded, but little room for drivers and TSRs. On 512 KB or 640 KB there

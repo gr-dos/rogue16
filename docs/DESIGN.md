@@ -174,25 +174,34 @@ it named after its own, so `GRSAVE=D:\SAVES` puts rogue16's in
   in place of the program's directory: the default save name and the
   score file follow. Spaces around `GRSAVE` are ignored and a trailing
   `\` is allowed.
-- `GRSAVE` is not used, and the files go beside `ROGUE.EXE` as before,
-  when it is unset, empty or spaces; when `ROGUE.EXE` is in a root
-  directory, or DOS 2 gives no program path, as there is no game
-  directory to name; or when `GRSAVE`, the name and an 8.3 file would
-  pass 79 characters.
-- `md_scorefile`, called as Rogue opens or creates its score file at
-  the start of every game, makes `GRSAVE`'s directory and the game's in
-  it when they are missing. A failure is reported as before, as the
-  score file not opened; a save there then fails, with DOS's reason, and
-  the game goes on.
+- Unset, empty or only spaces, `GRSAVE` is not used, and the files go
+  beside `ROGUE.EXE` as before.
+- Set, it is used or the program ends: never a quiet fall back to
+  `C:\GAMES`, which a GR-DOS update erases. `md_gethomedir`, which `main`
+  calls first, before the screen is set up, makes `GRSAVE`'s directory
+  and the game's in it when they are missing, and opens the score file
+  there for writing. If `ROGUE.EXE` is in a root directory (or DOS 2 gives
+  no program path, so there is no name for the directory), if `GRSAVE`,
+  the name and an 8.3 file would pass DOS's 79 characters, or if the
+  directory cannot be written (no such drive, a write-protected disk, a
+  file in the way, a directory above `GRSAVE`'s missing), it says what is
+  wrong and to set `GRSAVE` to a directory that can be written or clear
+  it, and exits with status 1, before the game starts.
 - `md_savename` puts a bare save name (`MINE.SAV`: not empty, and no
   drive, `\`, `/` or `:`) in that directory: typed at the save prompt, set with the `file`
   option, or given to restore (`ROGUE MINE.SAV`, or `-r` with the `file`
   option's). Patch 0011 calls it in `save_game` and `restore`. A name
-  with a drive or directory is used as it is.
+  with a drive or directory is used as it is. A bare name that would
+  pass 79 characters there is refused, not used elsewhere: the save
+  says "the name is too long" and the game goes on, to be saved under
+  another; the restore says so and ends with status 1.
 - The release package has `ROGUE.BAT`, GR-DOS's launcher, beside
   `ROGUE16\`: it runs `ROGUE16\ROGUE.EXE` from the games directory with
-  its arguments and comes back, or says how to run it if `ROGUE16` is
-  not there. `ROGUE16\ROGUE16.LIC` is rogue16's `LICENSE`, which GR-DOS
+  its arguments, or says how to run it if `ROGUE16` is not there. It
+  does not change directory, as Zork's launchers do for their story
+  files: `ROGUE.EXE` finds its own directory, so a relative name
+  (`.\MINE.SAV`) means the directory the player is in, and the status
+  is `ROGUE.EXE`'s. `ROGUE16\ROGUE16.LIC` is rogue16's `LICENSE`, which GR-DOS
   checks against the repository's.
 
 ## What upstream's defaults keep

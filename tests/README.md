@@ -186,9 +186,11 @@ files; the zip is built a second time and must be the same bytes; then
 own `ROGUE.EXE`, with keys put in the BIOS keyboard buffer by
 `STUFF.EXE` (`tests/dos/stuff.c`), from another directory, on each
 adapter and on a 256 KB PC; then through its launcher, `ROGUE.BAT`, from
-`C:\GAMES`, with `GRSAVE=D:\SAVES` on another drive, as GR-DOS runs it:
-saves, restores and scores in `D:\SAVES\ROGUE16`, and `C:\GAMES`
-unchanged.
+`C:\GAMES`, with `GRSAVE=D:\SAVES` on another drive, as GR-DOS runs it,
+and from a moved copy of the games directory: saves, restores and
+scores in `D:\SAVES\ROGUE16`, statuses and directories left as they
+should be, `GRSAVE` set but of no use refused before the game starts,
+and `C:\GAMES` unchanged.
 
 ## The release script
 

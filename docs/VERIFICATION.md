@@ -124,18 +124,32 @@ of each, that `ROGUE.SCR` and `ROGUE.SAV` are made in
 and what each printed; on `mda`, `hercules`, `cga`, `ega` and `vgaonly`,
 and on a CGA PC of 256 KB. Then, on a CGA PC, it plays the package as
 GR-DOS installs it: through `ROGUE.BAT` from `C:\GAMES`, with
-`GRSAVE=D:\SAVES` on another, empty drive. A new game, a save and its
-restore with `-r`, `-s`, a bare name saved and restored
-(`ROGUE MINE.SAV`), a name with a directory (`\X.SAV`, saved in `C:\`),
-and the `file` option's bare name: each ends with status 0 and back in
-`C:\GAMES`, the saves and the score file are in `D:\SAVES\ROGUE16`,
-which Rogue made, and nothing in `C:\GAMES` changes. `ROGUE.BAT` run from
-a directory with no `ROGUE16` says so. 98 checks pass.
+`GRSAVE=D:\SAVES` on another, empty drive, and with a copy of the games
+directory in `D:\OLD\GAMES`. Each run's status, and the directory it
+leaves, are checked:
+
+- a new game; a save, restored with `-r` from `D:\OLD\GAMES`; a save
+  from there, restored from `C:\GAMES`; `-s`
+- a bare name saved and restored (`ROGUE MINE.SAV`); a relative one
+  (`.\X.SAV`), saved and restored in `C:\GAMES`; the `file` option's
+  bare name
+- status 1 through the launcher: `--presentation=bad`, and a save that
+  is not there
+- the longest `GRSAVE` that fits, with an 8.3 name (79 characters), and
+  a name one longer, refused, with the game going on
+- `GRSAVE` set but of no use, each ending with status 1, a message, and
+  nothing written: too long; no such drive; a write-protected one; a file
+  where `SAVES` or `ROGUE16` should be; a missing directory above it
+- `ROGUE.BAT` run where there is no `ROGUE16`, which says so
+
+The saves and the score file must be in `D:\SAVES\ROGUE16`, and both
+games directories unchanged. 137 checks pass, with the runs on each
+adapter above.
 
 ### Memory
 
-`docs/MEMORY.md`: every game passes on a PC of 256, 240, 224 and 216
-KB, and fails on 212 KB.
+`docs/MEMORY.md`: every game passes on a PC of 256, 240 and 224 KB,
+and fails on 216 KB.
 
 ### On GR-DOS
 

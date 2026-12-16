@@ -20,7 +20,7 @@ anywhere, `C:\GAMES` say. It holds a launcher and one directory, the
 layout of a [GR-DOS](https://github.com/gr-dos/gr-dos) game package
 (its `docs/games.md`):
 
-    ROGUE.BAT             runs ROGUE16\ROGUE.EXE from C:\GAMES, and comes back
+    ROGUE.BAT             runs ROGUE16\ROGUE.EXE from C:\GAMES
     ROGUE16\ROGUE.EXE     the game
     ROGUE16\ROGUE.DOC     A Guide to the Dungeons of Doom
     ROGUE16\README.TXT    installing and playing
@@ -32,9 +32,9 @@ anywhere: it needs no `PATH` and nothing in the environment, and about
 200 KB of free memory. Saves (`ROGUE.SAV`) and the top ten scores
 (`ROGUE.SCR`) go in the directory `ROGUE.EXE` is in, wherever it was run
 from; or, if `GRSAVE` is set, as GR-DOS sets it (`SET GRSAVE=D:\SAVES`),
-in `D:\SAVES\ROGUE16`, which the game makes if it is not there. A bare
-save name (`MINE.SAV`) goes there too; one with a drive or directory is
-used as it is ([docs/DESIGN.md](docs/DESIGN.md#files)).
+in `D:\SAVES\ROGUE16`, which the game makes if it is not there; if it
+cannot, it says why and does not start. A bare save name (`MINE.SAV`)
+goes there too; one with a drive or directory is used as it is ([docs/DESIGN.md](docs/DESIGN.md#files)).
 
     ROGUE           a new game
     ROGUE -r        go on with the saved game

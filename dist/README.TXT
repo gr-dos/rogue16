@@ -23,7 +23,7 @@ so it can go anywhere, on any drive. Unzip the package in C:\GAMES, say:
     C:\GAMES\ROGUE16\ROGUE16.LIC    rogue16's own license
 
 In C:\GAMES, type ROGUE: ROGUE.BAT runs ROGUE16\ROGUE.EXE, with what
-you typed after ROGUE, and comes back to C:\GAMES. Or run ROGUE.EXE by
+you typed after ROGUE. Or run ROGUE.EXE by
 its full name, C:\GAMES\ROGUE16\ROGUE.EXE, from any directory. It needs
 no PATH, and about 200 KB of free conventional memory: a 256 KB PC will
 do. This is the layout of GR-DOS's C:\GAMES, which ships rogue16.
@@ -73,7 +73,10 @@ ROGUE.EXE is in, whatever directory it was run from:
     ROGUE.SCR    the top ten scores
 
 To save elsewhere, type another name when the game asks for one, or set
-the file option: SET ROGUEOPTS=file=A:\MINE.SAV.
+the file option: SET ROGUEOPTS=file=A:\MINE.SAV. ROGUEOPTS takes
+Rogue's other options too (ROGUE.DOC, "Options"), such as
+SET ROGUEOPTS=name=Rodney,terse. A saved game is in Rogue 5.4.4's own
+format, as it writes it on a 32-bit PC.
 
 To keep saves and scores apart from the game, as GR-DOS does, set
 GRSAVE to a directory: SET GRSAVE=D:\SAVES. Then both go in a directory
@@ -81,13 +84,13 @@ of it named after ROGUE.EXE's, D:\SAVES\ROGUE16, which the game makes
 when it starts, if it is not there. A name with no drive or directory
 (MINE.SAV), typed or set with ROGUEOPTS, or given as ROGUE MINE.SAV, is
 in D:\SAVES\ROGUE16 too; one with a drive or directory (A:MINE.SAV,
-\MINE.SAV) is used as it is. Spaces around GRSAVE's value, and a \ at
-its end, do not matter. GRSAVE is not used when it is empty, when
-ROGUE.EXE is in a root directory (C:\ROGUE.EXE), or when the name would
-be too long for DOS: GRSAVE, ROGUE16 and an 8.3 name in 79 characters. ROGUEOPTS takes
-Rogue's other options too (ROGUE.DOC, "Options"), such as
-SET ROGUEOPTS=name=Rodney,terse. A saved game is in Rogue 5.4.4's own
-format, as it writes it on a 32-bit PC.
+.\MINE.SAV) is used as it is. Spaces around GRSAVE's value, and a \ at
+its end, do not matter; empty, it is not used. If GRSAVE is set but
+cannot be used (its directory cannot be made or written, ROGUE.EXE is
+in a root directory, or GRSAVE, ROGUE16 and an 8.3 name would pass
+DOS's 79 characters), the game says why and does not start: it never
+saves beside ROGUE.EXE instead. Set GRSAVE to a directory that can be
+written, or clear it: SET GRSAVE=
 
 
 What is different from Rogue 5.4.4 on Unix
