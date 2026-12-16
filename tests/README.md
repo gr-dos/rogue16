@@ -154,8 +154,8 @@ be as before.
 ## Curses and the presentations
 
 `tests/unit.sh CURSTEST.EXE CURSTEST` (in `make test`):
-`tests/common/curstest.c` tests `src/curses.c` and `src/present.c` on
-their own, on DOS with libkitchen16's `vsnprintf` and on the host under
+`tests/common/curstest.c` tests `src/curses.c`, `src/present.c` and
+`src/savedir.c` (`GRSAVE`'s directory) on their own, on DOS with libkitchen16's `vsnprintf` and on the host under
 AddressSanitizer: `printw` up to its 511 characters, and past them cut
 off with `ERR`; what wrote each cell (`A_GLYPH`, `A_SCREEN`), which
 `winch` leaves out; and the byte and attribute painted for each map
@@ -185,7 +185,10 @@ files; the zip is built a second time and must be the same bytes; then
 `tests/test-dist.sh` unzips it into `C:\GAMES` and plays the release's
 own `ROGUE.EXE`, with keys put in the BIOS keyboard buffer by
 `STUFF.EXE` (`tests/dos/stuff.c`), from another directory, on each
-adapter and on a 256 KB PC.
+adapter and on a 256 KB PC; then through its launcher, `ROGUE.BAT`, from
+`C:\GAMES`, with `GRSAVE=D:\SAVES` on another drive, as GR-DOS runs it:
+saves, restores and scores in `D:\SAVES\ROGUE16`, and `C:\GAMES`
+unchanged.
 
 ## The release script
 

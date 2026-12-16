@@ -13,16 +13,20 @@ Installing
 ----------
 
 ROGUE.EXE is the whole game. It needs nothing set in the environment,
-so the ROGUE16 directory can go anywhere, on any drive; C:\GAMES, say:
+so it can go anywhere, on any drive. Unzip the package in C:\GAMES, say:
 
+    C:\GAMES\ROGUE.BAT               runs the game, from C:\GAMES
     C:\GAMES\ROGUE16\ROGUE.EXE      the game
     C:\GAMES\ROGUE16\ROGUE.DOC      A Guide to the Dungeons of Doom
     C:\GAMES\ROGUE16\README.TXT     this file
     C:\GAMES\ROGUE16\COPYING.TXT    the license notices of ROGUE.EXE
+    C:\GAMES\ROGUE16\ROGUE16.LIC    rogue16's own license
 
-Run it by its full name, C:\GAMES\ROGUE16\ROGUE.EXE, from any directory,
-or change to C:\GAMES\ROGUE16 and type ROGUE. It needs no PATH, and
-about 200 KB of free conventional memory: a 256 KB PC will do.
+In C:\GAMES, type ROGUE: ROGUE.BAT runs ROGUE16\ROGUE.EXE, with what
+you typed after ROGUE, and comes back to C:\GAMES. Or run ROGUE.EXE by
+its full name, C:\GAMES\ROGUE16\ROGUE.EXE, from any directory. It needs
+no PATH, and about 200 KB of free conventional memory: a 256 KB PC will
+do. This is the layout of GR-DOS's C:\GAMES, which ships rogue16.
 
 
 Playing
@@ -69,7 +73,18 @@ ROGUE.EXE is in, whatever directory it was run from:
     ROGUE.SCR    the top ten scores
 
 To save elsewhere, type another name when the game asks for one, or set
-the file option: SET ROGUEOPTS=file=A:\MINE.SAV. ROGUEOPTS takes
+the file option: SET ROGUEOPTS=file=A:\MINE.SAV.
+
+To keep saves and scores apart from the game, as GR-DOS does, set
+GRSAVE to a directory: SET GRSAVE=D:\SAVES. Then both go in a directory
+of it named after ROGUE.EXE's, D:\SAVES\ROGUE16, which the game makes
+when it starts, if it is not there. A name with no drive or directory
+(MINE.SAV), typed or set with ROGUEOPTS, or given as ROGUE MINE.SAV, is
+in D:\SAVES\ROGUE16 too; one with a drive or directory (A:MINE.SAV,
+\MINE.SAV) is used as it is. Spaces around GRSAVE's value, and a \ at
+its end, do not matter. GRSAVE is not used when it is empty, when
+ROGUE.EXE is in a root directory (C:\ROGUE.EXE), or when the name would
+be too long for DOS: GRSAVE, ROGUE16 and an 8.3 name in 79 characters. ROGUEOPTS takes
 Rogue's other options too (ROGUE.DOC, "Options"), such as
 SET ROGUEOPTS=name=Rodney,terse. A saved game is in Rogue 5.4.4's own
 format, as it writes it on a 32-bit PC.
@@ -84,7 +99,8 @@ The game is the same. What a Unix terminal did, DOS does its own way:
   --presentation=unix (above). Messages and the inventory are Rogue's
   own text either way.
 - The save file is ROGUE.SAV, not rogue.save in your home directory,
-  and the score file is ROGUE.SCR, beside ROGUE.EXE.
+  and the score file is ROGUE.SCR, beside ROGUE.EXE, or in GRSAVE's
+  directory (above).
 - There is no lock on the score file, as DOS runs one program at a time.
 - ! runs COMMAND.COM (or COMSPEC); type EXIT to come back.
 - Ctrl-C asks whether to quit, as an interrupt did on Unix.
@@ -97,6 +113,7 @@ The project's docs/DESIGN.md has the details.
 Files
 -----
 
+    ..\ROGUE.BAT the launcher, beside the ROGUE16 directory
     ROGUE.EXE    the game
     ROGUE.DOC    A Guide to the Dungeons of Doom, by Michael C. Toy and
                  Kenneth C. R. C. Arnold, from Rogue 5.4.4
@@ -104,6 +121,7 @@ Files
     COPYING.TXT  the license notices of everything in ROGUE.EXE: Rogue's
                  (Toy, Arnold and Wichman; Kisseberth; Burren), rogue16's,
                  and those of libc16 and libkitchen16, its C library
+    ROGUE16.LIC  rogue16's license (MIT), also in COPYING.TXT
 
 Built from github.com/gr-dos/rogue16, version @VERSION@, with Rogue 5.4.4
 from rogueforge.net, Open Watcom C, libc16 @LIBC16@ and libkitchen16

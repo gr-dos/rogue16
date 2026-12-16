@@ -124,8 +124,8 @@ Retry, Fail?" over the screen.
 
 | file | where | name |
 |---|---|---|
-| saved game | the directory `ROGUE.EXE` is in | `ROGUE.SAV` (upstream: `rogue.save` in `$HOME`) |
-| top ten scores | the directory `ROGUE.EXE` is in | `ROGUE.SCR` (upstream: `$progname.scr`) |
+| saved game | the directory `ROGUE.EXE` is in, or `GRSAVE`'s (below) | `ROGUE.SAV` (upstream: `rogue.save` in `$HOME`) |
+| top ten scores | the directory `ROGUE.EXE` is in, or `GRSAVE`'s (below) | `ROGUE.SCR` (upstream: `$progname.scr`) |
 
 "The directory `ROGUE.EXE` is in" is the program's full path, which DOS
 3 and later put after the environment (`src/progdir.c`), up to its last
@@ -160,9 +160,40 @@ pass the path, they are in the current directory.
   hard link to it. A DOS file has one link, and libc16's `stat` says so;
   a copy of a save file restores, on DOS as on Unix.
 
-A later GR-DOS integration (out of scope here) is expected to want saves
-and scores outside `C:\GAMES`, through GR-DOS's `GRSAVE` (its
-`docs/games.md`), and a launcher beside `ROGUE16\`.
+### GRSAVE: saves outside C:\GAMES
+
+GR-DOS ships rogue16 in `C:\GAMES` and reformats C: on every update, so
+saves and scores must not stay beside `ROGUE.EXE` there. Its convention
+(gr-dos's `docs/games.md`, as z16 implements it): if the environment
+variable `GRSAVE` names a directory, a game keeps them in a directory of
+it named after its own, so `GRSAVE=D:\SAVES` puts rogue16's in
+`D:\SAVES\ROGUE16` (issue #8).
+
+- `src/savedir.c` makes the name, from `GRSAVE` and the program's
+  directory (`progdir`), and `src/mddos.c`'s `md_gethomedir` returns it
+  in place of the program's directory: the default save name and the
+  score file follow. Spaces around `GRSAVE` are ignored and a trailing
+  `\` is allowed.
+- `GRSAVE` is not used, and the files go beside `ROGUE.EXE` as before,
+  when it is unset, empty or spaces; when `ROGUE.EXE` is in a root
+  directory, or DOS 2 gives no program path, as there is no game
+  directory to name; or when `GRSAVE`, the name and an 8.3 file would
+  pass 79 characters.
+- `md_scorefile`, called as Rogue opens or creates its score file at
+  the start of every game, makes `GRSAVE`'s directory and the game's in
+  it when they are missing. A failure is reported as before, as the
+  score file not opened; a save there then fails, with DOS's reason, and
+  the game goes on.
+- `md_savename` puts a bare save name (`MINE.SAV`: not empty, and no
+  drive, `\`, `/` or `:`) in that directory: typed at the save prompt, set with the `file`
+  option, or given to restore (`ROGUE MINE.SAV`, or `-r` with the `file`
+  option's). Patch 0011 calls it in `save_game` and `restore`. A name
+  with a drive or directory is used as it is.
+- The release package has `ROGUE.BAT`, GR-DOS's launcher, beside
+  `ROGUE16\`: it runs `ROGUE16\ROGUE.EXE` from the games directory with
+  its arguments and comes back, or says how to run it if `ROGUE16` is
+  not there. `ROGUE16\ROGUE16.LIC` is rogue16's `LICENSE`, which GR-DOS
+  checks against the repository's.
 
 ## What upstream's defaults keep
 

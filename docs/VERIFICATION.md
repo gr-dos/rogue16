@@ -77,7 +77,10 @@ standout and text cell, in colour and monochrome, and the Unix one. On
 DOS with libkitchen16's `vsnprintf` and on the host under
 AddressSanitizer; the cursor hidden and shown; and `stdscr` saved and
 restored as `state.c` does, painting the same in every combination of
-presentations. 51 checks pass on each.
+presentations; and `src/savedir.c`, `GRSAVE`'s directory: spaces, a
+trailing `\`, a drive, a drive's root, a root or no program directory,
+the longest `GRSAVE` that fits and one more, and bare names. 62 checks
+pass on each.
 
 ### The presentations (`tests/present.sh`)
 
@@ -108,9 +111,10 @@ that has no memory at B800h; rogue16 sets mode 7 (`docs/DESIGN.md`).
 
 ### The release package (`make test-dist`)
 
-`tests/check-dist` checks the zip: exactly `ROGUE16/ROGUE.EXE`,
-`ROGUE.DOC`, `README.TXT` and `COPYING.TXT`; the EXE the one built; DOS
-text; every license notice whole; the `.sha256`. The zip is built twice
+`tests/check-dist` checks the zip: exactly `ROGUE.BAT` and
+`ROGUE16/ROGUE.EXE`, `ROGUE.DOC`, `README.TXT`, `COPYING.TXT` and
+`ROGUE16.LIC`; the EXE the one built; DOS text; every license notice
+whole, and `ROGUE16.LIC` the repository's `LICENSE`; the `.sha256`. The zip is built twice
 and must be the same bytes. Then `tests/test-dist.sh` unzips it into
 `C:\GAMES` and, from `C:\WORK`, runs `C:\GAMES\ROGUE16\ROGUE.EXE` itself,
 unmodified, with keys in the BIOS buffer: a new game and quit; a new
@@ -118,11 +122,20 @@ game and save; `-r`, restore and quit; `-s`. It checks the exit status
 of each, that `ROGUE.SCR` and `ROGUE.SAV` are made in
 `C:\GAMES\ROGUE16` and nowhere else, that the restore deletes the save,
 and what each printed; on `mda`, `hercules`, `cga`, `ega` and `vgaonly`,
-and on a CGA PC of 256 KB. 78 checks pass.
+and on a CGA PC of 256 KB. Then, on a CGA PC, it plays the package as
+GR-DOS installs it: through `ROGUE.BAT` from `C:\GAMES`, with
+`GRSAVE=D:\SAVES` on another, empty drive. A new game, a save and its
+restore with `-r`, `-s`, a bare name saved and restored
+(`ROGUE MINE.SAV`), a name with a directory (`\X.SAV`, saved in `C:\`),
+and the `file` option's bare name: each ends with status 0 and back in
+`C:\GAMES`, the saves and the score file are in `D:\SAVES\ROGUE16`,
+which Rogue made, and nothing in `C:\GAMES` changes. `ROGUE.BAT` run from
+a directory with no `ROGUE16` says so. 98 checks pass.
 
 ### Memory
 
-`docs/MEMORY.md`: every game passes on a PC of 256, 240 and 224 KB.
+`docs/MEMORY.md`: every game passes on a PC of 256, 240, 224 and 216
+KB, and fails on 212 KB.
 
 ### On GR-DOS
 
