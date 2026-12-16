@@ -16,7 +16,7 @@
 #   The cursor: in DOS, hidden on the map; in both, shown where a file
 #     name is typed (S, n); in Unix, never hidden.
 #
-#   tests/present.sh ROGUET.EXE
+#   tests/present.sh ROGUET.EXE VIDEO.EXE
 #
 # DOSBOX, WORK and KEEP as for tests/compare.sh.
 set -u
@@ -24,14 +24,13 @@ set -u
 top=$(cd "$(dirname "$0")/.." && pwd)
 DOSBOX=${DOSBOX:-dosbox-x}
 work=${WORK:-$top/build/run/present}
-roguet=$1
+roguet=$1 video=$2
 rm -rf "$work" && mkdir -p "$work"
 LC_ALL=C
 export LC_ALL
 
-pass=0 fail=0
-ok()     { pass=$((pass + 1)); }
-not_ok() { echo "FAIL: $*"; fail=$((fail + 1)); }
+# (the loop below is a pipeline's: it counts in files)
+ok()     { echo x >> "$work/passed"; }
 
 # check LOG WANT: the checks above on a log; WANT is colour, mono or unix.
 # Prints a line for each failed check.
@@ -92,38 +91,122 @@ check() {
 # the inventory; save, not to ROGUE.SAV (S n), which asks for a file
 # name, and Escape out of it; quit
 printf 'i \\s\\e S n \\e Q y \\r\n' > "$work/KEYS.TXT"
-for machine in cga ega vgaonly mda hercules; do
+# rows LOG WHICH: one screen of a log below its message line (lines 1
+# to 24, with their standout and attribute lines): the screen before the
+# S key (WHICH=S), or the first (WHICH=first)
+rows() {
+  tr -d '\r' < "$1" | awk -v which="$2" '
+    /^=== / {
+      n++; row = 0
+      take = which == "first" ? n == 1 : index($0, " \047S\047 at ") > 0
+      next
+    }
+    !take { next }
+    row < 25 { if (row++ > 0) print; next }
+    /^(standout|attr) / { if ($2 + 0 > 0) print }'
+}
+
+# verdict NAME OUTPUT: ok if OUTPUT is empty, else a FAIL line for each
+# of its lines
+verdict() {
+  if [ -z "$2" ]; then
+    ok
+    echo "ok: $1"
+  else
+    echo "$2" | while read -r l; do echo "FAIL: $1: $l"; done
+    echo x >> "$work/failed"
+  fi
+}
+
+# Walk a step and save (S, y: to C:\ROGUE.SAV); restored, quit.
+printf 'h j S y\n' > "$work/SAVE.TXT"
+printf '\\e Q y \\r\n' > "$work/REST.TXT"
+U=--presentation=unix
+
+# machine: the plays besides the default and Unix ones: mono (also
+# --monochrome, expected monochrome), bw (also mode 2, VIDEO.EXE),
+# saves (the saves across the presentations)
+cases='
+cga mono bw saves
+ega mono saves
+vgaonly mono saves
+mcga mono
+cga_mono mono
+mda saves
+hercules saves
+'
+echo "$cases" | while read -r machine extra; do
+  [ -n "$machine" ] || continue
   d=$work/$machine
   mkdir -p "$d"
   cp "$roguet" "$d/ROGUET.EXE"
-  cp "$work/KEYS.TXT" "$d/KEYS.TXT"
+  cp "$video" "$d/VIDEO.EXE"
+  cp "$work/KEYS.TXT" "$work/SAVE.TXT" "$work/REST.TXT" "$d/"
   {
     printf '@echo off\r\nset ROGUEOPTS=name=Tester\r\nset ROGUE16_KEYS=KEYS.TXT\r\n'
     printf 'set ROGUE16_TIME=1782940000\r\nset ROGUE16_PID=100\r\n'
     printf 'set ROGUE16_LOG=LDOS.TXT\r\nROGUET <NUL >ODOS.TXT\r\n'
-    printf 'set ROGUE16_LOG=LUNIX.TXT\r\nROGUET --presentation=unix <NUL >OUNIX.TXT\r\n'
+    printf 'set ROGUE16_LOG=LUNIX.TXT\r\nROGUET %s <NUL >OUNIX.TXT\r\n' $U
+    case " $extra " in *" mono "*)
+      printf 'set ROGUE16_LOG=LMONO.TXT\r\nROGUET --monochrome <NUL >OMONO.TXT\r\n' ;;
+    esac
+    case " $extra " in *" saves "*)
+      # saved in, restored in: dos dos, dos unix, unix dos, unix unix
+      i=0
+      for p in ':' ":$U" "$U:" "$U:$U"; do
+        i=$((i + 1))
+        printf 'set ROGUE16_KEYS=SAVE.TXT\r\nset ROGUE16_LOG=LS%s.TXT\r\n' $i
+        printf 'ROGUET %s <NUL >NUL\r\n' "${p%%:*}"
+        printf 'set ROGUE16_KEYS=REST.TXT\r\nset ROGUE16_LOG=LR%s.TXT\r\n' $i
+        printf 'ROGUET %s -r <NUL >NUL\r\n' "${p#*:}"
+      done ;;
+    esac
+    case " $extra " in *" bw "*)
+      printf 'set ROGUE16_KEYS=KEYS.TXT\r\nVIDEO set 2 25 0\r\n'
+      printf 'set ROGUE16_LOG=LBW.TXT\r\nROGUET <NUL >OBW.TXT\r\n' ;;
+    esac
   } > "$d/GAME.BAT"
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout -s KILL 300 \
     "$DOSBOX" -defaultconf -silent -nogui -nomenu \
     -set "dosbox machine=$machine" -set "cpu cputype=8086" -set "cpu cycles=max" \
     -c "mount c \"$d\"" -c "c:" -c "GAME.BAT" -c "exit" > "$d/dosbox.log" 2>&1
+  # what can be detected: mda and hercules are monochrome; cga_mono, a
+  # CGA's monochrome monitor, cannot be told from a colour one
   case $machine in mda|hercules) want=mono ;; *) want=colour ;; esac
-  for p in DOS:$want UNIX:unix; do
+  plays="DOS:$want UNIX:unix"
+  case " $extra " in *" mono "*) plays="$plays MONO:mono" ;; esac
+  case " $extra " in *" bw "*) plays="$plays BW:mono" ;; esac
+  for p in $plays; do
     log=$d/L${p%%:*}.TXT
+    name="$machine ${p%%:*} (${p#*:})"
     if [ ! -f "$log" ]; then
-      not_ok "$machine ${p#*:}: no log"
-      continue
-    fi
-    out=$(check "$log" "${p#*:}")
-    if [ -z "$out" ]; then
-      ok
-      echo "ok: $machine ${p#*:}"
+      verdict "$name" "no log"
     else
-      echo "$out" | while read -r l; do echo "FAIL: $machine ${p#*:}: $l"; done
-      fail=$((fail + 1))
+      verdict "$name" "$(check "$log" "${p#*:}")"
     fi
   done
+  case " $extra " in *" saves "*)
+    # each restored screen is its presentation's screen before the save
+    # (as saved and restored in it: LS1 for dos, LS4 for unix)
+    set -- 'dos dos 1 1' 'dos unix 2 4' 'unix dos 3 1' 'unix unix 4 4'
+    for c in "$@"; do
+      set -- $c
+      name="$machine saved in $1, restored in $2"
+      before=$(rows "$d/LS$4.TXT" S) after=$(rows "$d/LR$3.TXT" first)
+      if [ -z "$before" ] || [ -z "$after" ]; then
+        verdict "$name" "no screen (LS$4, LR$3)"
+      elif [ "$before" != "$after" ]; then
+        verdict "$name" "$(printf '%s\n' "$before" > "$d/a"
+                           printf '%s\n' "$after" > "$d/b"
+                           diff "$d/a" "$d/b" | head -6)"
+      else
+        verdict "$name" ""
+      fi
+    done ;;
+  esac
 done
+pass=$(cat "$work/passed" 2>/dev/null | wc -l)
+fail=$(cat "$work/failed" 2>/dev/null | wc -l)
 echo "present: $pass passed, $fail failed"
 if [ "$fail" -ne 0 ] || [ "${KEEP:-0}" = 1 ]; then
   echo "work directory: $work"

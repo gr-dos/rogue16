@@ -232,7 +232,7 @@ test: check-8086 $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE $(TEST)/CURSTEST.EXE host
 	MEMKB=256 $(COMPARE)
 	sh tests/badsave.sh $(TEST)/ROGUET.EXE $(HOST)/rogue-port
 	sh tests/video.sh $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE
-	sh tests/present.sh $(TEST)/ROGUET.EXE
+	sh tests/present.sh $(TEST)/ROGUET.EXE $(TEST)/VIDEO.EXE
 
 check-8086: build/ROGUE.EXE
 	$(WATCOM_ENV) && perl scripts/check-8086 $(ROGUE_OBJS) $(OBJ)/$(KEY_NAME).obj
