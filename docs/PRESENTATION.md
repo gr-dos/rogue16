@@ -92,6 +92,21 @@ background in the high nibble, foreground in the low one.
 In the Unix presentation every cell is its own character with 07h, or
 70h for standout.
 
+## The cursor
+
+In the DOS presentation the cursor is hidden, as on Epyx's screen,
+except while text is typed: a file name to save to, a name to call an
+object, or a string option (`o`). There it shows where the text goes.
+It also shows at "[Press return to continue]" after the tombstone,
+which Rogue reads as a line (`wgetnstr`). Rogue asks for it with curses's
+`curs_set(1)` around its `get_str` (`patches/0010-text-cursor.patch`), and
+`wgetnstr` does the same. The presentation only sets the start: hidden
+in DOS, shown in Unix. In the Unix presentation the cursor is always
+shown, as before. A cursor is hidden by setting its shape's start line
+to 20h (INT 10h, AH=01h), which hides it on MDA, Hercules, CGA, EGA and
+VGA. rogue16 always sets back the shape it found when it ends, or runs
+the shell (`!`).
+
 **Monochrome** is chosen without being asked. In mode 7 (MDA, Hercules,
 or an EGA or VGA on a monochrome monitor) and in mode 2 (CGA's black and
 white text, as `MODE BW80` sets), every cell is 07h, or 70h for standout.
@@ -185,13 +200,16 @@ rogue16 is Rogue 5.4.4. It takes Epyx's look, not its game:
   neighbours), walls, doors, the hero, floor, passage and every object,
   monsters and magic unchanged, standout as 70h, text and an overlay
   window not remapped, the status line, a full redraw, monochrome, and
-  the Unix presentation.
+  the Unix presentation. It also checks the cursor: hidden, shown by
+  `curs_set(1)` and while `wgetnstr` reads, and hidden again.
 - `tests/present.sh` (`make test`): `ROGUET.EXE` with no option, on
   `cga`, `ega`, `vgaonly`, `mda` and `hercules`, must show the DOS
   presentation. The hero is 01h, the floor FAh and a corner C9h, each
   with its colour, or 07h on MDA and Hercules, where no cell has an
   attribute but 07h and 70h. The status line and inventory are Rogue's
   text. With `--presentation=unix`, each shows `@` and only 07h and 70h.
+  The cursor is hidden on the DOS map, shown at the save's "File name:"
+  prompt in both presentations, and never hidden in Unix.
 - `tests/compare.sh`: `doswalk` and `dosmonkey` (3,000 random commands)
   are played in the DOS presentation, and every screen's bytes and
   attributes on DOS must be the host build's. `doswalk` runs on every
@@ -208,7 +226,9 @@ Not run yet (`docs/VERIFICATION.md`, "Hardware"). On each machine,
 after the checklist there:
 
 1. `ROGUE`: the first room is drawn in double lines with real corners,
-   the hero is a smiley, and the floor is dots. On colour, check the
+   the hero is a smiley, and the floor is dots. No cursor blinks on
+   the map. `S`, `n` shows it after "File name:"; Escape hides it
+   again. On colour, check the
    colours against the table: a yellow hero, green floor, brown walls
    and a yellow status line.
 2. Find stairs: ≡, blinking black on green (colour).

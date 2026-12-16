@@ -2,17 +2,17 @@
 
 The issue's aim: 256 KiB of memory or less. `make measure` measures it
 (`scripts/measure`); the figures below are for version 0.01 with the
-DOS presentation (`docs/PRESENTATION.md`), which added 1,746 bytes of
-code and no data.
+DOS presentation (`docs/PRESENTATION.md`) and its hidden cursor, which
+added 1,998 bytes of code and no data.
 
 ## ROGUE.EXE
 
 | | bytes |
 |---|---:|
-| `ROGUE.EXE` | 136,512 |
-| code (large model, one segment per module) | 119,050 |
+| `ROGUE.EXE` | 136,772 |
+| code (large model, one segment per module) | 119,304 |
 | `DGROUP`: data, BSS and the 8,192-byte stack | 54,352 |
-| loaded, before the heap | 173,408 |
+| loaded, before the heap | 173,664 |
 
 ## While playing
 
@@ -24,13 +24,13 @@ and never shrinks, and the most stack used, for each game in
 
 | game | most memory | most stack |
 |---|---:|---:|
-| walk | 205,136 | 716 |
-| save (play, save) | 195,008 | 2,908 |
-| save (restore, play) | 195,216 | 1,796 |
-| descend (to level 5) | 205,200 | 1,530 |
-| monkey1 to monkey4 (3,000 random keys each) | 204,720 to 205,296 | 820 |
-| seeds (30 dungeons) | 204,624 to 205,392 | 788 |
-| bignum | 194,480 to 204,864 | 2,908 |
+| walk | 205,440 | 724 |
+| save (play, save) | 195,312 | 2,908 |
+| save (restore, play) | 195,520 | 1,804 |
+| descend (to level 5) | 205,504 | 1,530 |
+| monkey1 to monkey4 (3,000 random keys each) | 205,024 to 205,600 | 830 |
+| seeds (30 dungeons) | 204,928 to 205,696 | 796 |
+| bignum | 194,784 to 205,168 | 2,908 |
 
 The most is reached at the end of a game: the top ten scores are read
 into a table of 10 entries of 1,040 bytes (upstream keeps 1,024 bytes
@@ -51,7 +51,7 @@ PCs too:
 |---|---:|---|
 | 256 KB | 220,048 | passes |
 | 240 KB | 221,872 | passes |
-| 224 KB | 205,776 | passes, with 384 bytes to spare |
+| 224 KB | 205,776 | passes, with 80 bytes to spare |
 | 208 KB | 189,696 | fails: out of memory |
 
 So a 256 KB PC runs rogue16 when DOS, drivers and TSRs leave it about

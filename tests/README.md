@@ -50,7 +50,7 @@ The two host builds share rogue16's curses (`src/curses.c`) and keys
   Hercules (`plat_colour`); `compare.sh` sets it on those machines.
 
 A log has, for each key, a header (the key's number and label, and the
-cursor), the 25 lines of characters, a line for each line with standout
+cursor, with ` hidden` after it when it is not shown), the 25 lines of characters, a line for each line with standout
 (70h) cells, marking them with `^`, and, for each line with any other
 attribute than 07h and 70h, its 80 attributes in hex (`attr 23
 0E0E...`). So a Unix-presentation screen logs only characters and

@@ -75,7 +75,8 @@ number, fails 14).
 DOS presentation's byte and attribute for every map symbol, corner,
 standout and text cell, in colour and monochrome, and the Unix one. On
 DOS with libkitchen16's `vsnprintf` and on the host under
-AddressSanitizer: 34 checks pass on each.
+AddressSanitizer; and the cursor hidden and shown. 41 checks pass on
+each.
 
 ### The presentations (`tests/present.sh`)
 
@@ -83,7 +84,8 @@ On `cga`, `ega`, `vgaonly`, `mda` and `hercules`, with no option: the
 DOS presentation, checked in the log read back from video memory (hero
 01h, floor FAh, corner C9h in their colours, or all 07h in mode 7; the
 status line and inventory unchanged text); with `--presentation=unix`,
-ASCII in 07h and 70h only. 10 checks pass. The reference observations
+ASCII in 07h and 70h only; the cursor hidden on the DOS map, shown at a
+file-name prompt, and never hidden in Unix. 10 checks pass. The reference observations
 of Epyx's game are in `docs/PRESENTATION.md`.
 
 ### Display adapters
@@ -160,7 +162,7 @@ For each machine, from a directory other than the game's:
     the default draws the DOS symbols, in colour on CGA, EGA and VGA
     and in grey, nothing underlined, on MDA and Hercules;
     `--presentation=unix` draws ASCII; a save made in one restores in
-    the other.
+    the other; in DOS's, the cursor is seen only where text is typed.
 
 Record for each step: pass, fail (with what was seen), or not applicable.
 

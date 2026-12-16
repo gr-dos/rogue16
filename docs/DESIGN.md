@@ -25,7 +25,8 @@ src/dosscr.c, doskey.c     the PC: video memory, INT 10h, INT 16h
   `printw` put in `stdscr`; `winch` leaves those two out), `addch`/`addstr`/`printw` and their `mv`/`w` forms, `clrtoeol`,
   `erase`, `clear`, `standout`, `touchwin`, `clearok`, `leaveok`,
   `refresh` (cells that changed since the last refresh, or all of them
-  after `clearok`), `getch` and `getnstr`, `unctrl`, and the rest as no-op
+  after `clearok`), `curs_set` (the cursor seen or not; the
+  presentation sets where it starts), `getch` and `getnstr`, `unctrl`, and the rest as no-op
   macros (`raw`, `noecho`, `keypad`, ...). It knows nothing of DOS: it
   calls the six functions of `src/plat.h`. Its windows' memory comes
   from `src/alloc.c`, as the game's does, since Rogue uses a new window
@@ -41,7 +42,8 @@ src/dosscr.c, doskey.c     the PC: video memory, INT 10h, INT 16h
   `--help`, taken out of `argv` before Rogue's `main` reads it
   (`patches/0009-presentation-option.patch`).
 - **`src/plat.h`**: the platform: an 80 × 25 screen of cells, each a
-  byte and an attribute, whether it shows colour, a cursor, and keys. `src/dosscr.c` and `src/doskey.c` are DOS's;
+  byte and an attribute, whether it shows colour, a cursor that can be
+  hidden, and keys. `src/dosscr.c` and `src/doskey.c` are DOS's;
   `tests/host/hostplat.c` is the tests' Linux one; a Win16 front end
   would be one more pair (below).
 - **`src/mddos.c`, `mdkey.c`, `progdir.c`**: the `md_` functions Rogue
@@ -85,6 +87,8 @@ The patches in `patches/` (`docs/PROVENANCE.md`) change Rogue only where
   tombstone) is Rogue's own characters, and standout (what Rogue marks,
   such as the monsters or magic a potion of detection shows) is 70h,
   reverse video, which reads on every adapter, colour or monochrome.
+  In the DOS presentation the cursor is hidden except while text is
+  typed; in the Unix one it is always shown.
 - On an original IBM CGA, writing video memory while the card draws
   makes "snow". rogue16 does not wait for retrace: Rogue writes little at
   a time, and the cost would be on every adapter. Clones and later
