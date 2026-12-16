@@ -9,8 +9,11 @@ rogue16 shows Rogue's screen in one of two ways:
     ROGUE --help                the usage (also ROGUE /?)
 
 The option goes with any other: `ROGUE --presentation=unix -r`,
-`ROGUE -s --presentation=dos`. Its value may be in any case. Anything
-but `dos` or `unix` is an error, with exit status 1.
+`ROGUE -s --presentation=dos`. Its value may be in any case, and may
+also be the next argument, `--presentation unix`: a DOS batch file
+splits its arguments at `=`, so that is what `ROGUE.BAT` passes on (issue
+#10). Anything but `dos` or `unix`, or no value, is an error, with exit
+status 1.
 
 The **DOS presentation** draws the map with the IBM PC's own symbols
 (code page 437) and colours, as Epyx's DOS Rogue (A.I. Design, 1985)

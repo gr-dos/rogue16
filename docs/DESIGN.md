@@ -39,8 +39,9 @@ src/dosscr.c, doskey.c     the PC: video memory, INT 10h, INT 16h
   it, in the DOS one with map symbols as CP437 bytes and colours. It
   reads `curscr`, which holds what is on the screen, and calls
   `plat_put` with a byte and an IBM attribute.
-- **`src/cmdline.c`**: rogue16's own options, `--presentation=`,
-  `--monochrome` and `--help`, taken out of `argv` before Rogue's `main` reads it
+- **`src/cmdline.c`**: rogue16's own options, `--presentation=` (or
+  `--presentation` and the value as the next argument, as `ROGUE.BAT`
+  passes it), `--monochrome` and `--help`, taken out of `argv` before Rogue's `main` reads it
   (`patches/0009-presentation-option.patch`).
 - **`src/plat.h`**: the platform: an 80 × 25 screen of cells, each a
   byte and an attribute, whether it shows colour, a cursor that can be

@@ -13,6 +13,11 @@
  * -s, -d) as it always did.  A presentation other than these two is an
  * error: a message and the usage on standard error, and exit status 1.
  *
+ * The value may also be the next argument, --presentation unix: a DOS
+ * batch file splits its arguments at '=', so ROGUE.BAT's %1 %2 are
+ * --presentation and unix when it is run as ROGUE --presentation=unix
+ * (issue #10).  --presentation with no value is an error too.
+ *
  * Copyright (C) 2026 Graham Ollis.  MIT license: see LICENSE.
  */
 #include <stdio.h>
@@ -21,7 +26,7 @@
 #include "cmdline.h"
 #include "present.h"
 
-#define PRESENTATION "--presentation="
+#define PRESENTATION "--presentation"
 
 static const char usage[] =
     "usage: ROGUE [--presentation=dos|unix] [--monochrome] [-r|-s|SAVEFILE]\n"
@@ -61,6 +66,20 @@ md_cmdline(int *argc, char **argv)
             continue;
         }
         value = argv[i] + sizeof PRESENTATION - 1;
+        if (*value == '=')
+            value++;
+        else if (*value != '\0')       /* --presentationx: not ours */
+        {
+            argv[n++] = argv[i];
+            continue;
+        }
+        else if (i + 1 < *argc)         /* --presentation VALUE */
+            value = argv[++i];
+        else
+        {
+            fprintf(stderr, "rogue: --presentation needs a value\n\n%s", usage);
+            exit(1);
+        }
         if (same(value, "dos"))
             present_mode = PRESENT_DOS;
         else if (same(value, "unix"))
